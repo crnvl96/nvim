@@ -7,20 +7,38 @@
 -- It does not set 'background' or g:colors_name: a named scheme would be
 -- reloaded when Neovim updates 'background'.
 
-local debounce, reported, current, applied
-local stopped = false
+local batch, current, applied
 local querying = false
 
+-- Groups that give up their background so the terminal's shows through.
+-- stylua: ignore
+local transparent = {
+  'Normal', 'NormalNC', 'EndOfBuffer', 'MsgArea', 'MsgSeparator', 'VertSplit', 'WinSeparator',
+  'ErrorMsg', 'WarningMsg', 'OkMsg', 'ModeMsg', 'MoreMsg', 'StderrMsg', 'StdoutMsg',
+  'FloatBorder', 'FloatTitle', 'NormalFloat',
+  'FoldColumn', 'LineNr', 'LineNrAbove', 'LineNrBelow', 'SignColumn',
+  'DiagnosticSignError', 'DiagnosticSignWarn', 'DiagnosticSignInfo', 'DiagnosticSignHint', 'DiagnosticSignOk',
+  'StatusLine', 'StatusLineNC', 'StatusLineTerm', 'StatusLineTermNC',
+  'TabLine', 'TabLineFill', 'TabLineSel',
+  'WinBar', 'WinBarNC',
+}
+
 local function apply_transparency()
-  require('mini.colors').setup()
-  local cs = require('mini.colors').get_colorscheme()
-  cs:add_transparency({
-    float = true,
-    statuscolumn = true,
-    statusline = true,
-    tabline = true,
-    winbar = true,
-  }):apply()
+  local names = vim.list_extend({}, transparent)
+  -- Sign highlights would otherwise paint the statuscolumn.
+  for _, sign in ipairs(vim.fn.sign_getdefined()) do
+    names[#names + 1] = sign.texthl
+    names[#names + 1] = sign.numhl
+  end
+  for _, name in ipairs(names) do
+    local hl = vim.api.nvim_get_hl(0, { name = name })
+    -- Linked groups follow their target.
+    if not hl.link then
+      hl.bg, hl.ctermbg, hl.blend, hl.default = nil, nil, 0, nil
+      ---@diagnostic disable-next-line: param-type-mismatch
+      vim.api.nvim_set_hl(0, name, hl)
+    end
+  end
 end
 
 apply_transparency()
@@ -91,6 +109,8 @@ local function highlights(c)
     Delimiter = { fg = c.subtle },
     Function = { fg = c.cyan },
     Identifier = { fg = c.fg },
+    -- MiniHues hides Ignore with fg = 'bg', which is unset once Normal is transparent.
+    Ignore = { fg = c.bg },
     LineNr = { fg = c.muted },
     Operator = { fg = c.subtle },
     PreProc = { fg = c.magenta },
@@ -125,23 +145,22 @@ local function fingerprint(c)
 end
 
 local function apply(c, force)
-  if stopped then return end
   -- A repeated palette still finishes the query. Otherwise 'background'
   -- changes stop restoring highlights while a no-op reply is in flight.
   querying = false
   local id = fingerprint(c)
   if not force and id == applied then return end
-  -- apply_palette clears an existing scheme only when g:colors_name is set.
-  -- Clear here, then leave the name unset so Neovim's 'background' update
-  -- does not try to reload a colorscheme.
+  -- Build the palette first: a rejected one must not leave highlights cleared.
+  local palette = make_palette(c)
+  -- apply_palette clears an existing scheme only when g:colors_name is set,
+  -- and the name stays unset so Neovim's 'background' update does not try to
+  -- reload a colorscheme. Clear here instead.
   vim.cmd('highlight clear')
-  vim.g.colors_name = nil
-  require('mini.hues').apply_palette(make_palette(c))
+  require('mini.hues').apply_palette(palette)
   for group, spec in pairs(highlights(c)) do
     vim.api.nvim_set_hl(0, group, spec)
   end
   apply_transparency()
-  vim.g.colors_name = nil
   applied = id
   current = c
   -- Manual palette application clears plugin highlights without a :colorscheme.
@@ -154,18 +173,6 @@ local function ready(t)
     if not t[i] then return false end
   end
   return true
-end
-
-local function schedule_apply()
-  if stopped or not ready(reported) then return end
-  debounce:start(
-    80,
-    0,
-    vim.schedule_wrap(function()
-      if stopped or not ready(reported) then return end
-      apply(colors_from_terminal(reported.bg, reported.fg, reported))
-    end)
-  )
 end
 
 local function channel(hex)
@@ -207,11 +214,9 @@ end
 local query_id = 0
 
 local function query()
-  if stopped then return end
   query_id = query_id + 1
   local id = query_id
   querying = true
-  reported = {}
   local parts = { '\027]10;?\007', '\027]11;?\007' }
   for i = 0, 15 do
     parts[#parts + 1] = string.format('\027]4;%d;?\007', i)
@@ -219,40 +224,36 @@ local function query()
   vim.api.nvim_ui_send(table.concat(parts))
   -- If the terminal never replies, don't leave highlight restoration disabled.
   vim.defer_fn(function()
-    if stopped or id ~= query_id or not querying then return end
+    if id ~= query_id or not querying then return end
     querying = false
     if current then apply(current, true) end
   end, 1000)
 end
 
-local function theme_notification(seq) return seq:match('^\027%[?997;[12]n$') or seq:match('^\027%[997;[12]n$') end
-
 local group = vim.api.nvim_create_augroup('TerminalPalette', { clear = true })
-debounce = assert(vim.uv.new_timer())
-reported = {}
 
-vim.api.nvim_create_autocmd('VimLeavePre', {
-  group = group,
-  once = true,
-  callback = function()
-    stopped = true
-    debounce:stop()
-    debounce:close()
-  end,
-})
-
+-- Replies arrive in the order asked: foreground, background, then 0-15. Each
+-- run is collected on its own so overlapping queries never mix two palettes.
 vim.api.nvim_create_autocmd('TermResponse', {
   group = group,
   callback = function(ev)
-    local seq = ev.data.sequence
-    if theme_notification(seq) then
-      query()
-      return
-    end
-    local key, color = parse(seq)
+    local key, color = parse(ev.data.sequence)
     if key == nil or not color then return end
-    reported[key] = color
-    schedule_apply()
+    if key == 'fg' then
+      batch = { fg = color }
+    elseif key == 'bg' and not (batch and not batch.bg) then
+      -- Not an answer to query(): the TUI asked on its own, which it does
+      -- after a theme notification (CSI ? 997). Neovim consumes that
+      -- notification, so this reply is the only sign the palette changed.
+      query()
+    elseif batch then
+      batch[key] = color
+      if key == 15 then
+        local done = batch
+        batch = nil
+        if ready(done) then apply(colors_from_terminal(done.bg, done.fg, done)) end
+      end
+    end
   end,
 })
 
@@ -265,14 +266,19 @@ vim.api.nvim_create_autocmd('OptionSet', {
     -- The background setter resets highlights before this runs, and a
     -- synchronous reapply survives that reset. Deferring it leaves a frame
     -- of default colors.
-    if stopped or querying or not current then return end
+    if querying or not current then return end
     apply(current, true)
   end,
 })
 
 vim.api.nvim_create_autocmd({ 'UIEnter', 'VimResume' }, {
   group = group,
-  callback = query,
+  callback = function(ev)
+    -- The TUI is attached before this file loads, so the query below is
+    -- already in flight when its UIEnter fires.
+    if ev.event == 'UIEnter' and querying then return end
+    query()
+  end,
 })
 
 if #vim.api.nvim_list_uis() > 0 then query() end

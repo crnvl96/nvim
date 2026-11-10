@@ -19,13 +19,13 @@ local languages = {
   'zsh',
 }
 
-require('nvim-treesitter').install(
-  vim
-    .iter(languages)
-    :filter(function(language) return #vim.api.nvim_get_runtime_file('parser/' .. language .. '.*', false) == 0 end)
-    :flatten()
-    :totable()
-)
+local installed = {}
+for _, path in ipairs(vim.api.nvim_get_runtime_file('parser/*', true)) do
+  installed[vim.fn.fnamemodify(path, ':t:r')] = true
+end
+local missing = vim.tbl_filter(function(language) return not installed[language] end, languages)
+-- The installer is only worth loading when there is something to install.
+if #missing > 0 then require('nvim-treesitter').install(missing) end
 
 vim.api.nvim_create_autocmd('FileType', {
   pattern = vim

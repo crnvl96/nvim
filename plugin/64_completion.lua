@@ -12,41 +12,44 @@ local function get_mini_icon(ctx)
   return mini_icon, mini_hl
 end
 
-cmp.setup({
-  keymap = { preset = 'super-tab' },
-  completion = {
-    menu = {
-      draw = {
-        components = {
-          kind_icon = {
-            text = function(ctx)
-              local kind_icon, _ = get_mini_icon(ctx)
-              return kind_icon
-            end,
-            highlight = function(ctx)
-              local _, hl = get_mini_icon(ctx)
-              return hl
-            end,
-          },
-          kind = {
-            highlight = function(ctx)
-              local _, hl = get_mini_icon(ctx)
-              return hl
-            end,
+-- Queued behind the mini.nvim modules: nothing completes before the first frame.
+require('mini.misc').safely('later', function()
+  cmp.setup({
+    keymap = { preset = 'super-tab' },
+    completion = {
+      menu = {
+        draw = {
+          components = {
+            kind_icon = {
+              text = function(ctx)
+                local kind_icon, _ = get_mini_icon(ctx)
+                return kind_icon
+              end,
+              highlight = function(ctx)
+                local _, hl = get_mini_icon(ctx)
+                return hl
+              end,
+            },
+            kind = {
+              highlight = function(ctx)
+                local _, hl = get_mini_icon(ctx)
+                return hl
+              end,
+            },
           },
         },
       },
     },
-  },
-  snippets = { preset = 'mini_snippets' },
-  sources = { default = { 'lsp', 'path', 'snippets' } },
-  cmdline = {
-    enabled = true,
-    keymap = { preset = 'inherit' },
-    sources = { default = { 'cmdline', 'buffer', 'path' } },
-    completion = {
-      menu = { auto_show = true },
+    snippets = { preset = 'mini_snippets' },
+    sources = { default = { 'lsp', 'path', 'snippets' } },
+    cmdline = {
+      enabled = true,
+      keymap = { preset = 'inherit' },
+      sources = { default = { 'cmdline', 'buffer', 'path' } },
+      completion = {
+        menu = { auto_show = true },
+      },
     },
-  },
-  fuzzy = { implementation = 'rust' },
-})
+    fuzzy = { implementation = 'rust' },
+  })
+end)

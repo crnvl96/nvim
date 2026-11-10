@@ -27,8 +27,16 @@ local function diff_highlights()
   }
 end
 
+-- require('codediff').setup() also loads the whole diff UI (~10 ms), which the
+-- plugin otherwise defers to the first :CodeDiff. Set the same two things it
+-- does, the options and the highlights, without that.
+local function setup(opts)
+  require('codediff.config').setup(opts)
+  require('codediff.ui.highlights').setup()
+end
+
 -- Commit review: each history entry compares the commit with its parent.
-require('codediff').setup({
+setup({
   highlights = diff_highlights(),
   diff = {
     layout = 'side-by-side',
@@ -62,7 +70,7 @@ require('codediff').setup({
 
 -- The terminal palette can change after startup or when macOS changes appearance.
 local group = vim.api.nvim_create_augroup('DotfilesCodeDiffHighlights', { clear = true })
-local function refresh_highlights() require('codediff').setup({ highlights = diff_highlights() }) end
+local function refresh_highlights() setup({ highlights = diff_highlights() }) end
 vim.api.nvim_create_autocmd('ColorScheme', { group = group, callback = refresh_highlights })
 vim.api.nvim_create_autocmd('OptionSet', { group = group, pattern = 'background', callback = refresh_highlights })
 
