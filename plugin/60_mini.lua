@@ -7,6 +7,7 @@ local function later(f) require('mini.misc').safely('later', f) end
 require('mini.icons').setup()
 require('mini.statusline').setup()
 require('mini.statuscolumn').setup()
+require('mini.operators').setup()
 
 -- Eager: it takes over directory buffers such as `nvim .`.
 require('mini.files').setup({
