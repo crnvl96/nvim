@@ -1,15 +1,12 @@
--- Mini.nvim
-
--- Only what the first frame shows is set up before it is drawn. The rest runs
--- right after, in order, so startup does not wait for it.
 local function later(f) require('mini.misc').safely('later', f) end
+
+-- vim.cmd('colorscheme minischeme')
 
 require('mini.icons').setup()
 require('mini.statusline').setup()
 require('mini.statuscolumn').setup()
 require('mini.operators').setup()
 
--- Eager: it takes over directory buffers such as `nvim .`.
 require('mini.files').setup({
   mappings = {
     go_in_plus = '<CR>',
@@ -26,7 +23,6 @@ require('mini.files').setup({
   },
 })
 
--- Eager: set up later, it would not draw until the cursor first moves.
 require('mini.indentscope').setup({
   options = {
     border = 'both',

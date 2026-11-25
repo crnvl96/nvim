@@ -42,10 +42,7 @@ require('mini.misc').safely('later', function()
     },
     snippets = { preset = 'mini_snippets' },
     sources = {
-      default = function()
-        if require('ide').enabled then return { 'lsp', 'path', 'snippets' } end
-        return { 'path', 'snippets' }
-      end,
+      default = function() return { 'lsp', 'path', 'snippets' } end,
     },
     cmdline = {
       enabled = true,
