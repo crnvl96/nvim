@@ -1,6 +1,28 @@
 local function later(f) require('mini.misc').safely('later', f) end
 
--- vim.cmd('colorscheme minischeme')
+vim.o.termguicolors = true
+vim.o.background = 'light'
+
+local hues = require('mini.hues')
+local palette = hues.make_palette({
+  background = '#FFFCF0', -- Flexoki 'paper'
+  foreground = '#100F0F', -- Flexoki 'black'
+  accent = 'red',
+})
+
+-- stylua: ignore start
+palette.red,     palette.red_bg    = '#AF3029', '#FFE1D5' -- Flexoki red 600, 50
+palette.orange,  palette.orange_bg = '#BC5215', '#FFE7CE' -- Flexoki orange 600, 50
+palette.yellow,  palette.yellow_bg = '#AD8301', '#FAEEC6' -- Flexoki yellow 600, 50
+palette.green,   palette.green_bg  = '#66800B', '#EDEECF' -- Flexoki green 600, 50
+palette.cyan,    palette.cyan_bg   = '#24837B', '#DDF1E4' -- Flexoki cyan 600, 50
+palette.azure,   palette.azure_bg  = '#A02F6F', '#FEE4E5' -- Flexoki magenta 600, 50
+palette.blue,    palette.blue_bg   = '#205EA6', '#E1ECEB' -- Flexoki blue 600, 50
+palette.purple,  palette.purple_bg = '#5E409D', '#F0EAEC' -- Flexoki purple 600, 50
+palette.accent,  palette.accent_bg = '#AF3029', '#F2F0E5' -- Flexoki red 600, base-50 ('bg-2')
+-- stylua: ignore end
+
+hues.apply_palette(palette)
 
 require('mini.icons').setup()
 require('mini.statusline').setup()
@@ -23,6 +45,11 @@ require('mini.files').setup({
   },
 })
 
+-- stylua: ignore start
+vim.keymap.set('n', '<Leader>ef', '<Cmd>lua MiniFiles.open()<CR>', { desc = 'Toggle file explorer' })
+vim.keymap.set('n', '<Leader>ee', '<Cmd>lua MiniFiles.open(vim.api.nvim_buf_get_name(0))<CR>', { desc = 'Toggle file explorer (Here)' })
+-- stylua: ignore end
+
 require('mini.indentscope').setup({
   options = {
     border = 'both',
@@ -35,10 +62,8 @@ require('mini.indentscope').setup({
 
 later(function()
   require('mini.extra').setup()
-
   require('mini.align').setup()
   require('mini.splitjoin').setup()
-  require('mini.surround').setup()
 
   require('mini.surround').setup({
     mappings = {
@@ -53,19 +78,9 @@ later(function()
     },
   })
 
-  require('mini.snippets').setup({
-    snippets = {
-      require('mini.snippets').gen_loader.from_file('~/.config/nvim/snippets/global.json'),
-      require('mini.snippets').gen_loader.from_lang(),
-    },
-  })
-
-  -- Include hidden files in MiniPick's rg-backed grep searches.
   vim.env.RIPGREP_CONFIG_PATH = vim.fn.stdpath('config') .. '/ripgreprc'
   require('mini.pick').setup()
 
-  -- Use fd for files, including hidden files but excluding .git directories.
-  ---@diagnostic disable-next-line: duplicate-set-field
   MiniPick.registry.files = function()
     return MiniPick.builtin.cli({
       command = { 'fd', '--type=f', '--hidden', '--exclude=.git', '--color=never' },
@@ -86,11 +101,6 @@ vim.keymap.set('n', '<Leader>fh', '<Cmd>lua MiniPick.builtin.help()<CR>', { desc
 vim.keymap.set('n', '<Leader>fl', "<Cmd>lua MiniExtra.pickers.buf_lines({ scope = 'current' })<CR>", { desc = 'Buffer lines' })
 vim.keymap.set('n', '<Leader>fo', '<Cmd>lua MiniExtra.pickers.oldfiles()<CR>', { desc = 'Old files' })
 vim.keymap.set('n', '<Leader>fk', '<Cmd>lua MiniExtra.pickers.keymaps()<CR>', { desc = 'Keymaps' })
--- stylua: ignore end
-
--- stylua: ignore start
-vim.keymap.set('n', '<Leader>ef', '<Cmd>lua MiniFiles.open()<CR>', { desc = 'Toggle file explorer' })
-vim.keymap.set('n', '<Leader>ee', '<Cmd>lua MiniFiles.open(vim.api.nvim_buf_get_name(0))<CR>', { desc = 'Toggle file explorer (Here)' })
 -- stylua: ignore end
 
 later(function()
