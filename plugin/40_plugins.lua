@@ -1,6 +1,8 @@
+local function later(f) require('mini.misc').safely('later', f) end
+
 local cmp = require('blink.cmp')
 
-require('mini.misc').safely('later', function()
+later(function()
   cmp.setup({
     keymap = { preset = 'super-tab' },
     sources = {

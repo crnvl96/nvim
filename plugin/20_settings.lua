@@ -29,6 +29,7 @@ vim.o.infercase = true
 vim.o.shiftwidth = 2
 vim.o.smartcase = true
 vim.o.smartindent = true
+vim.o.softtabstop = 2
 vim.o.tabstop = 2
 vim.o.virtualedit = 'block'
 
@@ -50,6 +51,8 @@ vim.keymap.set('n', '<C-j>', '<C-w>j', { desc = 'Move to the lower window' })
 vim.keymap.set('n', '<C-k>', '<C-w>k', { desc = 'Move to the upper window' })
 vim.keymap.set('n', '<C-l>', '<C-w>l', { desc = 'Move to the right window' })
 vim.keymap.set('n', 'Y', 'yg_', { desc = 'Yank to end of line' })
+vim.keymap.set('x', '>', '>gv', { desc = 'Indent block' })
+vim.keymap.set('x', '<', '<gv', { desc = 'Deindent block' })
 vim.keymap.set('n', '<C-d>', '<C-d>zz', { desc = 'Scroll down and center' })
 vim.keymap.set('n', '<C-u>', '<C-u>zz', { desc = 'Scroll up and center' })
 vim.keymap.set('n', '<Leader>wv', '<C-w>v', { desc = 'Split window vertically' })
@@ -61,34 +64,15 @@ vim.keymap.set('n', '<Leader>wL', '<C-w>L', { desc = 'Move window to the far rig
 vim.keymap.set('n', '<Leader>wo', '<C-w>o', { desc = 'Close other windows' })
 vim.keymap.set('n', '<Leader>wc', '<C-w>c', { desc = 'Close current window' })
 vim.keymap.set('n', '<Leader>wx', '<C-w>x', { desc = 'Exchange current window' })
-vim.keymap.set('n', '<Leader>uw', '<Cmd>setlocal wrap!<CR>', { desc = 'Toggle linewrap' })
 
-vim.keymap.set({ 'n', 'x' }, '<Leader>ul', function()
-  local path = vim.fn.fnamemodify(vim.api.nvim_buf_get_name(0), ':.')
-  if path == '' then path = '[No Name]' end
-  local mode = vim.fn.mode()
-  local is_visual = mode == 'v' or mode == 'V' or mode == '\22'
-  local start_line, end_line = vim.fn.line('.'), vim.fn.line('.')
-  if is_visual then
-    local region = vim.fn.getregionpos(vim.fn.getpos('v'), vim.fn.getpos('.'), { type = mode })
-    start_line, end_line = region[1][1][2], region[#region][2][2]
-  end
-  local location = path .. ':' .. start_line
-  if start_line ~= end_line then location = location .. '-' .. end_line end
-  if vim.fn.has('clipboard') == 0 then
-    vim.notify('Failed to copy file location: no clipboard provider', vim.log.levels.ERROR)
-    return
-  end
-  local ok, result = pcall(vim.fn.setreg, '+', location, 'v')
-  if not ok or result ~= 0 then
-    vim.notify('Failed to copy file location: ' .. tostring(result), vim.log.levels.ERROR)
-    return
-  end
-  if is_visual then vim.cmd.normal({ args = { '\27' }, bang = true }) end
-  vim.notify('Copied ' .. location)
-end, { desc = 'Copy file location' })
 
-vim.api.nvim_create_autocmd('TextYankPost', {
-  callback = function() vim.highlight.on_yank() end,
-  desc = 'Highlight yanked text',
-})
+-- stylua: ignore start
+local mappings = {
+  { 'n', '<Leader>uw', '<Cmd>setlocal wrap!<CR>', 'Toggle linewrap' }
+}
+-- stylua: ignore end
+
+for _, mapping in ipairs(mappings) do
+  local mode, lhs, rhs, desc = unpack(mapping)
+  vim.keymap.set(mode, lhs, rhs, { desc = desc })
+end
