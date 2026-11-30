@@ -1,25 +1,25 @@
 local function later(f) require('mini.misc').safely('later', f) end
 
 vim.o.termguicolors = true
-vim.o.background = 'light'
+vim.o.background = 'dark'
 
 local hues = require('mini.hues')
 local palette = hues.make_palette({
-  background = '#FFFCF0', -- Flexoki 'paper'
-  foreground = '#100F0F', -- Flexoki 'black'
+  background = '#100F0F', -- Flexoki 'black'
+  foreground = '#CECDC3', -- Flexoki base-200
   accent = 'red',
 })
 
 -- stylua: ignore start
-palette.red,     palette.red_bg    = '#AF3029', '#FFE1D5' -- Flexoki red 600, 50
-palette.orange,  palette.orange_bg = '#BC5215', '#FFE7CE' -- Flexoki orange 600, 50
-palette.yellow,  palette.yellow_bg = '#AD8301', '#FAEEC6' -- Flexoki yellow 600, 50
-palette.green,   palette.green_bg  = '#66800B', '#EDEECF' -- Flexoki green 600, 50
-palette.cyan,    palette.cyan_bg   = '#24837B', '#DDF1E4' -- Flexoki cyan 600, 50
-palette.azure,   palette.azure_bg  = '#A02F6F', '#FEE4E5' -- Flexoki magenta 600, 50
-palette.blue,    palette.blue_bg   = '#205EA6', '#E1ECEB' -- Flexoki blue 600, 50
-palette.purple,  palette.purple_bg = '#5E409D', '#F0EAEC' -- Flexoki purple 600, 50
-palette.accent,  palette.accent_bg = '#AF3029', '#F2F0E5' -- Flexoki red 600, base-50 ('bg-2')
+palette.red,     palette.red_bg    = '#D14D41', '#261312' -- Flexoki red 400, 950
+palette.orange,  palette.orange_bg = '#DA702C', '#27180E' -- Flexoki orange 400, 950
+palette.yellow,  palette.yellow_bg = '#D0A215', '#241E08' -- Flexoki yellow 400, 950
+palette.green,   palette.green_bg  = '#879A39', '#1A1E0C' -- Flexoki green 400, 950
+palette.cyan,    palette.cyan_bg   = '#3AA99F', '#101F1D' -- Flexoki cyan 400, 950
+palette.azure,   palette.azure_bg  = '#CE5D97', '#24131D' -- Flexoki magenta 400, 950
+palette.blue,    palette.blue_bg   = '#4385BE', '#101A24' -- Flexoki blue 400, 950
+palette.purple,  palette.purple_bg = '#8B7EC8', '#1A1623' -- Flexoki purple 400, 950
+palette.accent,  palette.accent_bg = '#D14D41', '#1C1B1A' -- Flexoki red 400, base-950 ('bg-2')
 -- stylua: ignore end
 
 hues.apply_palette(palette)
