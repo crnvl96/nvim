@@ -8,6 +8,14 @@ later(function()
     sources = {
       default = function() return { 'lsp', 'path' } end,
     },
+    completion = {
+      menu = {
+        draw = {
+          -- No icons: show the item kind as text instead of a nerd font icon
+          columns = { { 'label', 'label_description', gap = 1 }, { 'kind' } },
+        },
+      },
+    },
     cmdline = {
       enabled = true,
       keymap = { preset = 'inherit' },

@@ -24,12 +24,15 @@ palette.accent,  palette.accent_bg = '#AF3029', '#F2F0E5' -- Flexoki red 600, ba
 
 hues.apply_palette(palette)
 
-require('mini.icons').setup()
-require('mini.statusline').setup()
+require('mini.statusline').setup({ use_icons = false })
 require('mini.statuscolumn').setup()
 require('mini.operators').setup()
 
 require('mini.files').setup({
+  content = {
+    -- Show no icons
+    prefix = function() end,
+  },
   mappings = {
     go_in_plus = '<CR>',
     go_out_plus = '-',
@@ -79,7 +82,8 @@ later(function()
   })
 
   vim.env.RIPGREP_CONFIG_PATH = vim.fn.stdpath('config') .. '/ripgreprc'
-  require('mini.pick').setup()
+  local pick = require('mini.pick')
+  pick.setup({ source = { show = pick.default_show } })
 
   MiniPick.registry.files = function()
     return MiniPick.builtin.cli({
@@ -87,7 +91,6 @@ later(function()
     }, {
       source = {
         name = 'Files (fd)',
-        show = function(buf_id, items, query) MiniPick.default_show(buf_id, items, query, { show_icons = true }) end,
       },
     })
   end
