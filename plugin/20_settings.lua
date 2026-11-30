@@ -33,6 +33,13 @@ vim.o.softtabstop = 2
 vim.o.tabstop = 2
 vim.o.virtualedit = 'block'
 
+local yank_group = vim.api.nvim_create_augroup('HighlightYank', { clear = true })
+vim.api.nvim_create_autocmd('TextYankPost', {
+  group = yank_group,
+  desc = 'Briefly highlight yanked text',
+  callback = function() vim.hl.on_yank({ higroup = 'Visual', timeout = 200 }) end,
+})
+
 vim.keymap.set({ 'n', 'v', 'i', 'o' }, '<Esc>', '<Esc><Cmd>noh<CR>', { desc = 'Clear highlights' })
 vim.keymap.set('x', 'p', 'P', { desc = 'Paste in visual mode' })
 vim.keymap.set('c', '<C-a>', '<Home>', { desc = 'Move to start of command line' })
