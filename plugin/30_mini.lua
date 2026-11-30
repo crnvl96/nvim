@@ -140,6 +140,7 @@ later(function()
       { mode = 'n', keys = '<Leader>f', desc = '+Find' },
       { mode = 'n', keys = '<Leader>l', desc = '+LSP' },
       { mode = { 'n', 'x' }, keys = '<Leader>u', desc = '+UI' },
+      { mode = { 'n', 'x' }, keys = '<Leader>h', desc = '+Hunks' },
       { mode = 'n', keys = '<Leader>w', desc = '+Window' },
       miniclue.gen_clues.square_brackets(),
       miniclue.gen_clues.builtin_completion(),
