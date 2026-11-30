@@ -66,8 +66,6 @@ vim.api.nvim_create_autocmd('FileType', {
   desc = 'Start tree-sitter',
 })
 
-local servers = { 'gopls', 'tsc', 'lua_ls', 'rust_analyzer' }
-
 -- stylua: ignore start
 local mappings = {
   { 'n', 'K', '<Cmd>lua vim.lsp.buf.hover()<CR>', 'Hover symbol' },
@@ -88,6 +86,8 @@ for _, mapping in ipairs(mappings) do
   local mode, lhs, rhs, desc = unpack(mapping)
   vim.keymap.set(mode, lhs, rhs, { desc = desc })
 end
+
+local servers = { 'gopls', 'tsc', 'lua_ls', 'rust_analyzer' }
 
 vim.lsp.enable(servers)
 

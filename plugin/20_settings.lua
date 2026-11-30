@@ -64,18 +64,18 @@ vim.keymap.set('n', '<C-d>', '<C-d>zz', { desc = 'Scroll down and center' })
 vim.keymap.set('n', '<C-u>', '<C-u>zz', { desc = 'Scroll up and center' })
 vim.keymap.set('n', '<Leader>wv', '<C-w>v', { desc = 'Split window vertically' })
 vim.keymap.set('n', '<Leader>ws', '<C-w>s', { desc = 'Split window horizontally' })
-vim.keymap.set('n', '<Leader>wH', '<C-w>H', { desc = 'Move window to the far left' })
-vim.keymap.set('n', '<Leader>wJ', '<C-w>J', { desc = 'Move window to the bottom' })
-vim.keymap.set('n', '<Leader>wK', '<C-w>K', { desc = 'Move window to the top' })
-vim.keymap.set('n', '<Leader>wL', '<C-w>L', { desc = 'Move window to the far right' })
-vim.keymap.set('n', '<Leader>wo', '<C-w>o', { desc = 'Close other windows' })
-vim.keymap.set('n', '<Leader>wc', '<C-w>c', { desc = 'Close current window' })
-vim.keymap.set('n', '<Leader>wx', '<C-w>x', { desc = 'Exchange current window' })
 
 
 -- stylua: ignore start
 local mappings = {
-  { 'n', '<Leader>uw', '<Cmd>setlocal wrap!<CR>', 'Toggle linewrap' }
+  { 'n', '<Leader>uw', '<Cmd>setlocal wrap!<CR>', 'Toggle linewrap' },
+  { 'n', '<Leader>wc', '<C-w>c',                  'Close current window' },
+  { 'n', '<Leader>wL', '<C-w>L',                  'Move window to the far right' },
+  { 'n', '<Leader>wK', '<C-w>K',                  'Move window to the top' },
+  { 'n', '<Leader>wH', '<C-w>H',                  'Move window to the far left' },
+  { 'n', '<Leader>wJ', '<C-w>J',                  'Move window to the bottom' },
+  { 'n', '<Leader>wo', '<C-w>o',                  'Close other windows' },
+  { 'n', '<Leader>wx', '<C-w>x',                  'Exchange current window' }
 }
 -- stylua: ignore end
 
