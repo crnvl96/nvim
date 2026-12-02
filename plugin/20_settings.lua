@@ -42,32 +42,29 @@ vim.api.nvim_create_autocmd('TextYankPost', {
 
 vim.keymap.set({ 'n', 'v', 'i', 'o' }, '<Esc>', '<Esc><Cmd>noh<CR>', { desc = 'Clear highlights' })
 vim.keymap.set('x', 'p', 'P', { desc = 'Paste in visual mode' })
-vim.keymap.set('c', '<C-a>', '<Home>', { desc = 'Move to start of command line' })
-vim.keymap.set('c', '<C-e>', '<End>', { desc = 'Move to end of command line' })
-vim.keymap.set('c', '<C-f>', '<Right>', { desc = 'Move forward one character' })
-vim.keymap.set('c', '<M-h>', '<C-f>', { desc = 'Open command-line window' })
-vim.keymap.set('c', '<C-b>', '<Left>', { desc = 'Move backward one character' })
-vim.keymap.set('c', '<M-f>', '<C-Right>', { desc = 'Move forward one word' })
-vim.keymap.set('c', '<M-b>', '<C-Left>', { desc = 'Move backward one word' })
-vim.keymap.set('c', '<C-p>', '<S-Up>', { desc = 'Previous command in history' })
-vim.keymap.set('c', '<C-n>', '<S-Down>', { desc = 'Next command in history' })
-vim.keymap.set('c', '<C-u>', '<End><C-u>', { desc = 'Delete entire command line' })
-vim.keymap.set('c', '<C-w>', '<C-w>', { desc = 'Delete previous word' })
-vim.keymap.set('n', '<C-h>', '<C-w>h', { desc = 'Move to the left window' })
-vim.keymap.set('n', '<C-j>', '<C-w>j', { desc = 'Move to the lower window' })
-vim.keymap.set('n', '<C-k>', '<C-w>k', { desc = 'Move to the upper window' })
-vim.keymap.set('n', '<C-l>', '<C-w>l', { desc = 'Move to the right window' })
-vim.keymap.set('n', 'Y', 'yg_', { desc = 'Yank to end of line' })
-vim.keymap.set('x', '>', '>gv', { desc = 'Indent block' })
-vim.keymap.set('x', '<', '<gv', { desc = 'Deindent block' })
-vim.keymap.set('n', '<C-d>', '<C-d>zz', { desc = 'Scroll down and center' })
-vim.keymap.set('n', '<C-u>', '<C-u>zz', { desc = 'Scroll up and center' })
-vim.keymap.set('n', '<Leader>wv', '<C-w>v', { desc = 'Split window vertically' })
-vim.keymap.set('n', '<Leader>ws', '<C-w>s', { desc = 'Split window horizontally' })
-
 
 -- stylua: ignore start
 local mappings = {
+  { 'c', '<C-a>',      '<Home>',                  'Move to start of command line' },
+  { 'c', '<C-e>',      '<End>',                   'Move to end of command line' },
+  { 'c', '<C-f>',      '<Right>',                 'Move forward one character' },
+  { 'c', '<M-h>',      '<C-f>',                   'Open command-line window' },
+  { 'c', '<C-b>',      '<Left>',                  'Move backward one character' },
+  { 'c', '<M-f>',      '<C-Right>',               'Move forward one word' },
+  { 'c', '<M-b>',      '<C-Left>',                'Move backward one word' },
+  { 'c', '<C-p>',      '<S-Up>',                  'Previous command in history' },
+  { 'c', '<C-n>',      '<S-Down>',                'Next command in history' },
+  { 'c', '<C-u>',      '<End><C-u>',              'Delete entire command line' },
+  { 'c', '<C-w>',      '<C-w>',                   'Delete previous word' },
+  { 'n', '<C-h>',      '<C-w>h',                  'Move to the left window' },
+  { 'n', '<C-j>',      '<C-w>j',                  'Move to the lower window' },
+  { 'n', '<C-k>',      '<C-w>k',                  'Move to the upper window' },
+  { 'n', '<C-l>',      '<C-w>l',                  'Move to the right window' },
+  { 'n', 'Y',          'yg_',                     'Yank to end of line' },
+  { 'x', '>',          '>gv',                     'Indent block' },
+  { 'x', '<',          '<gv',                     'Deindent block' },
+  { 'n', '<C-d>',      '<C-d>zz',                 'Scroll down and center'},
+  { 'n', '<C-u>',      '<C-u>zz',                 'Scroll up and center'},
   { 'n', '<Leader>uw', '<Cmd>setlocal wrap!<CR>', 'Toggle linewrap' },
   { 'n', '<Leader>wc', '<C-w>c',                  'Close current window' },
   { 'n', '<Leader>wL', '<C-w>L',                  'Move window to the far right' },
@@ -75,6 +72,8 @@ local mappings = {
   { 'n', '<Leader>wH', '<C-w>H',                  'Move window to the far left' },
   { 'n', '<Leader>wJ', '<C-w>J',                  'Move window to the bottom' },
   { 'n', '<Leader>wo', '<C-w>o',                  'Close other windows' },
+  { 'n', '<Leader>ws', '<C-w>s',                  'Split window horizontally'},
+  { 'n', '<Leader>wv', '<C-w>v',                  'Split window vertically'},
   { 'n', '<Leader>wx', '<C-w>x',                  'Exchange current window' }
 }
 -- stylua: ignore end
