@@ -19,14 +19,14 @@
 --
 -- enabled_layouts splits:equalize_on_window_close=true
 --
+-- # --- Scrollback. ---
+-- map kitty_mod+h show_scrollback
+-- scrollback_pager nvim -u NONE -R -M -c 'lua require("kitty_scrollback")(INPUT_LINE_NUMBER, CURSOR_LINE, CURSOR_COLUMN)' -
+--
 -- # --- vim-kitty-navigator: remote control (plugin drives kitty through kitten @) ---
 -- # Allows Neovim to focus kitty panes. Takes effect only after a full kitty restart.
 -- allow_remote_control yes
 -- listen_on unix:@mykitty
---
--- # --- Scrollback. ---
--- map kitty_mod+h show_scrollback
--- scrollback_pager nvim -u NONE -R -M -c 'lua require("kitty_scrollback")(INPUT_LINE_NUMBER, CURSOR_LINE, CURSOR_COLUMN)' -
 --
 -- # kitty-side bindings for vim-kitty-navigator. The second set unmaps the keys
 -- # while Neovim is focused so it receives them; the plugin then forwards the
