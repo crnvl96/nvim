@@ -4,22 +4,28 @@ vim.o.termguicolors = true
 vim.o.background = 'dark'
 
 local hues = require('mini.hues')
+-- Palette: ef-owl (ef-themes), same as the Emacs and kitty themes.
+-- Hex values are taken from ef-owl-theme.el (ef-themes 2.3.0).
 local palette = hues.make_palette({
-  background = '#100F0F', -- Flexoki 'black'
-  foreground = '#CECDC3', -- Flexoki base-200
+  background = '#292c2f', -- ef-owl bg-main
+  foreground = '#d0d0d0', -- ef-owl fg-main
   accent = 'red',
 })
 
+-- Surface shades lifted from ef-owl (instead of the generated ones)
+palette.bg_edge = '#33363a' -- ef-owl bg-popup (floats, statusline-nc, tabline fill)
+palette.bg_mid  = '#344255' -- ef-owl bg-hl-line (cursor line)
+
 -- stylua: ignore start
-palette.red,     palette.red_bg    = '#D14D41', '#261312' -- Flexoki red 400, 950
-palette.orange,  palette.orange_bg = '#DA702C', '#27180E' -- Flexoki orange 400, 950
-palette.yellow,  palette.yellow_bg = '#D0A215', '#241E08' -- Flexoki yellow 400, 950
-palette.green,   palette.green_bg  = '#879A39', '#1A1E0C' -- Flexoki green 400, 950
-palette.cyan,    palette.cyan_bg   = '#3AA99F', '#101F1D' -- Flexoki cyan 400, 950
-palette.azure,   palette.azure_bg  = '#CE5D97', '#24131D' -- Flexoki magenta 400, 950
-palette.blue,    palette.blue_bg   = '#4385BE', '#101A24' -- Flexoki blue 400, 950
-palette.purple,  palette.purple_bg = '#8B7EC8', '#1A1623' -- Flexoki purple 400, 950
-palette.accent,  palette.accent_bg = '#D14D41', '#1C1B1A' -- Flexoki red 400, base-950 ('bg-2')
+palette.red,     palette.red_bg    = '#d67869', '#6f2f2f' -- ef-owl red, bg-red-subtle
+palette.orange,  palette.orange_bg = '#df885f', '#60452f' -- ef-owl red-warmer, bg-yellow-subtle
+palette.yellow,  palette.yellow_bg = '#c09f6f', '#51512f' -- ef-owl yellow, bg-changed
+palette.green,   palette.green_bg  = '#70bb70', '#2a533f' -- ef-owl green, bg-green-subtle
+palette.cyan,    palette.cyan_bg   = '#7ac0b9', '#354f6f' -- ef-owl cyan-cooler, bg-cyan-subtle
+palette.azure,   palette.azure_bg  = '#8fb8ea', '#3f4273' -- ef-owl cyan, bg-blue-subtle
+palette.blue,    palette.blue_bg   = '#80a4e0', '#3f4273' -- ef-owl blue, bg-blue-subtle
+palette.purple,  palette.purple_bg = '#cfa0e8', '#66395a' -- ef-owl magenta-cooler, bg-magenta-subtle
+palette.accent,  palette.accent_bg = '#d67869', '#4a2034' -- ef-owl red, bg-removed-faint
 -- stylua: ignore end
 
 hues.apply_palette(palette)
