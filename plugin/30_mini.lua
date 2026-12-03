@@ -4,28 +4,25 @@ vim.o.termguicolors = true
 vim.o.background = 'dark'
 
 local hues = require('mini.hues')
--- Palette: ef-owl (ef-themes), same as the Emacs and kitty themes.
--- Hex values are taken from ef-owl-theme.el (ef-themes 2.3.0).
 local palette = hues.make_palette({
-  background = '#292c2f', -- ef-owl bg-main
-  foreground = '#d0d0d0', -- ef-owl fg-main
+  background = '#292c2f',
+  foreground = '#d0d0d0',
   accent = 'red',
 })
 
--- Surface shades lifted from ef-owl (instead of the generated ones)
-palette.bg_edge = '#33363a' -- ef-owl bg-popup (floats, statusline-nc, tabline fill)
-palette.bg_mid  = '#344255' -- ef-owl bg-hl-line (cursor line)
+palette.bg_edge = '#33363a'
+palette.bg_mid  = '#344255'
 
 -- stylua: ignore start
-palette.red,     palette.red_bg    = '#d67869', '#6f2f2f' -- ef-owl red, bg-red-subtle
-palette.orange,  palette.orange_bg = '#df885f', '#60452f' -- ef-owl red-warmer, bg-yellow-subtle
-palette.yellow,  palette.yellow_bg = '#c09f6f', '#51512f' -- ef-owl yellow, bg-changed
-palette.green,   palette.green_bg  = '#70bb70', '#2a533f' -- ef-owl green, bg-green-subtle
-palette.cyan,    palette.cyan_bg   = '#7ac0b9', '#354f6f' -- ef-owl cyan-cooler, bg-cyan-subtle
-palette.azure,   palette.azure_bg  = '#8fb8ea', '#3f4273' -- ef-owl cyan, bg-blue-subtle
-palette.blue,    palette.blue_bg   = '#80a4e0', '#3f4273' -- ef-owl blue, bg-blue-subtle
-palette.purple,  palette.purple_bg = '#cfa0e8', '#66395a' -- ef-owl magenta-cooler, bg-magenta-subtle
-palette.accent,  palette.accent_bg = '#d67869', '#4a2034' -- ef-owl red, bg-removed-faint
+palette.red,     palette.red_bg    = '#d67869', '#6f2f2f'
+palette.orange,  palette.orange_bg = '#df885f', '#60452f'
+palette.yellow,  palette.yellow_bg = '#c09f6f', '#51512f'
+palette.green,   palette.green_bg  = '#70bb70', '#2a533f'
+palette.cyan,    palette.cyan_bg   = '#7ac0b9', '#354f6f'
+palette.azure,   palette.azure_bg  = '#8fb8ea', '#3f4273'
+palette.blue,    palette.blue_bg   = '#80a4e0', '#3f4273'
+palette.purple,  palette.purple_bg = '#cfa0e8', '#66395a'
+palette.accent,  palette.accent_bg = '#d67869', '#4a2034'
 -- stylua: ignore end
 
 hues.apply_palette(palette)
