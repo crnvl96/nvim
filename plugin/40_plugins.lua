@@ -171,3 +171,4 @@ require('gitsigns').setup({
     map({ 'o', 'x' }, 'ih', gitsigns.select_hunk, 'Select hunk')
   end,
 })
+
