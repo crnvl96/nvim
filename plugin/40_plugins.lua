@@ -87,7 +87,14 @@ for _, mapping in ipairs(mappings) do
   vim.keymap.set(mode, lhs, rhs, { desc = desc })
 end
 
-local servers = { 'gopls', 'tsc', 'lua_ls', 'rust_analyzer' }
+local servers = {
+  'gopls',
+  'tsc',
+  'lua_ls',
+  'rust_analyzer',
+  -- 'oxlint',
+  -- 'oxfmt',
+}
 
 vim.lsp.enable(servers)
 
@@ -96,6 +103,8 @@ local conform = require('conform')
 conform.setup({
   format_on_save = function(bufnr) return { bufnr = bufnr, timeout_ms = 1000, lsp_format = 'fallback' } end,
   formatters_by_ft = {
+    json = { 'oxfmt' },
+    jsonc = { 'oxfmt' },
     lua = { 'stylua' },
     ['_'] = { 'trim_whitespace', 'trim_newlines' },
     ['*'] = { 'trim_whitespace', 'trim_newlines' },
@@ -171,4 +180,3 @@ require('gitsigns').setup({
     map({ 'o', 'x' }, 'ih', gitsigns.select_hunk, 'Select hunk')
   end,
 })
-
