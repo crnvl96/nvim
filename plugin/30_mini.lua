@@ -11,7 +11,7 @@ local palette = hues.make_palette({
 })
 
 palette.bg_edge = '#33363a'
-palette.bg_mid  = '#344255'
+palette.bg_mid = '#344255'
 
 -- stylua: ignore start
 palette.red,     palette.red_bg    = '#d67869', '#6f2f2f'

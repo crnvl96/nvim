@@ -1,2 +1,7 @@
 --hidden
 --glob=!.git
+--max-columns=150
+--max-columns-preview
+--glob=!internal/database/migrations/snapshots/**
+--glob=!*.lock
+--glob=!pnpm-lock.yaml

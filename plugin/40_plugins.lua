@@ -132,51 +132,48 @@ require('gitsigns').setup({
   on_attach = function(bufnr)
     local gitsigns = require('gitsigns')
 
-    local function map(mode, l, r, desc)
-      local opts = {}
-      opts.buffer = bufnr
-      opts.desc = desc
-      vim.keymap.set(mode, l, r, opts)
-    end
-
-    map('n', ']c', function()
+    local function goto_next_hunk()
       if vim.wo.diff then
         vim.cmd.normal({ ']c', bang = true })
       else
         gitsigns.nav_hunk('next')
       end
-    end, 'Next hunk')
+    end
 
-    map('n', '[c', function()
+    local function goto_prev_hunk()
       if vim.wo.diff then
         vim.cmd.normal({ '[c', bang = true })
       else
         gitsigns.nav_hunk('prev')
       end
-    end, 'Prev hunk')
+    end
 
-    map('n', '<leader>hs', gitsigns.stage_hunk, 'Stage hunk')
-    map('n', '<leader>hr', gitsigns.reset_hunk, 'Reset hunk')
+    -- stylua: ignore
+    local m = {
+      { { 'o', 'x' }, 'ih', gitsigns.select_hunk, 'Select hunk' },
+      { 'v',  '<leader>hs', function() gitsigns.stage_hunk({ vim.fn.line('.'), vim.fn.line('v') }) end, 'Stage hunk' },
+      { 'v',  '<leader>hr', function() gitsigns.reset_hunk({ vim.fn.line('.'), vim.fn.line('v') }) end, 'Reset hunk' },
+      { 'n',          '[c', goto_next_hunk,                                                             'Next hunk'  },
+      { 'n',          ']c', goto_prev_hunk,                                                             'Prev hunk'  },
+      { 'n',  '<leader>hs', gitsigns.stage_hunk,                                                        'Stage hunk' },
+      { 'n',  '<leader>hr', gitsigns.reset_hunk,                                                        'Reset hunk' },
+      { 'n',  '<leader>hS', gitsigns.stage_buffer,                                                      'Stage buffer' },
+      { 'n',  '<leader>hR', gitsigns.reset_buffer,                                                      'Reset buffer' },
+      { 'n',  '<leader>hp', gitsigns.preview_hunk,                                                      'Preview hunk' },
+      { 'n',  '<leader>hi', gitsigns.preview_hunk_inline,                                               'Preview hunk inline' },
+      { 'n',  '<leader>hb', function() gitsigns.blame_line({ full = true }) end,                        'Blame line' },
+      { 'n',  '<leader>hd', gitsigns.diffthis,                                                          'Diff this' },
+      { 'n',  '<leader>hD', function() gitsigns.diffthis('~') end,                                      'Diff this against ~' },
+      { 'n',  '<leader>hQ', function() gitsigns.setqflist('all') end,                                   'Populate QF list' },
+      { 'n',  '<leader>hq', gitsigns.setqflist,                                                         'Populate QF list' },
+      { 'n',  '<leader>ub', gitsigns.toggle_current_line_blame,                                         'Toggle line blame' },
+      { 'n',  '<leader>uw', gitsigns.toggle_word_diff,                                                  'Toggle word diff' },
+    }
 
-    map('v', '<leader>hs', function() gitsigns.stage_hunk({ vim.fn.line('.'), vim.fn.line('v') }) end, 'Stage hunk')
-    map('v', '<leader>hr', function() gitsigns.reset_hunk({ vim.fn.line('.'), vim.fn.line('v') }) end, 'Reset hunk')
-
-    map('n', '<leader>hS', gitsigns.stage_buffer, 'Stage buffer')
-    map('n', '<leader>hR', gitsigns.reset_buffer, 'Reset buffer')
-    map('n', '<leader>hp', gitsigns.preview_hunk, 'Preview hunk')
-    map('n', '<leader>hi', gitsigns.preview_hunk_inline, 'Preview hunk inline')
-
-    map('n', '<leader>hb', function() gitsigns.blame_line({ full = true }) end, 'Blame line')
-
-    map('n', '<leader>hd', gitsigns.diffthis, 'Diff this')
-    map('n', '<leader>hD', function() gitsigns.diffthis('~') end, 'Diff this against ~')
-
-    map('n', '<leader>hQ', function() gitsigns.setqflist('all') end, 'Populate QF list')
-    map('n', '<leader>hq', gitsigns.setqflist, 'Populate QF list')
-
-    map('n', '<leader>ub', gitsigns.toggle_current_line_blame, 'Toggle line blame')
-    map('n', '<leader>uw', gitsigns.toggle_word_diff, 'Toggle word diff')
-
-    map({ 'o', 'x' }, 'ih', gitsigns.select_hunk, 'Select hunk')
+    for _, mapping in ipairs(m) do
+      local mode, lhs, rhs, desc = unpack(mapping)
+      ---@diagnostic disable-next-line: param-type-mismatch, assign-type-mismatch
+      vim.keymap.set(mode, lhs, rhs, { desc = desc, buffer = bufnr })
+    end
   end,
 })
