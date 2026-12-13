@@ -41,34 +41,30 @@ vim.api.nvim_create_autocmd('FileType', {
   desc = 'Start tree-sitter',
 })
 
--- stylua: ignore start
-local mappings = {
-  { 'n', 'K', '<Cmd>lua vim.lsp.buf.hover()<CR>', 'Hover symbol' },
-  { 'i', '<C-k>', '<Cmd>lua vim.lsp.buf.signature_help()<CR>', 'Signature help' },
-  { {'n', 'x'}, '<Leader>la', '<Cmd>lua vim.lsp.buf.code_action()<CR>', 'Code action' },
-  { 'n', 'E', '<Cmd>lua vim.diagnostic.open_float()<CR>', 'Hover diagnostic' },
-  { 'n', '<Leader>fd', "<Cmd>lua MiniExtra.pickers.diagnostic({ scope = 'all' })<CR>", 'Diagnostics' },
-  { 'n', '<Leader>ld', "<Cmd>lua MiniExtra.pickers.lsp({ scope = 'definition' })<CR>", 'LSP definitions' },
-  { 'n', '<Leader>ls', "<Cmd>lua MiniExtra.pickers.lsp({ scope = 'document_symbol' })<CR>", 'LSP document symbols' },
-  { 'n', '<Leader>lS', "<Cmd>lua MiniExtra.pickers.lsp({ scope = 'workspace_symbol' })<CR>", 'LSP workspace symbols' },
-  { 'n', '<Leader>li', "<Cmd>lua MiniExtra.pickers.lsp({ scope = 'implementation' })<CR>", 'LSP implementations' },
-  { 'n', '<Leader>lr', "<Cmd>lua MiniExtra.pickers.lsp({ scope = 'references' })<CR>", 'LSP references' },
-  { 'n', '<Leader>lt', "<Cmd>lua MiniExtra.pickers.lsp({ scope = 'type_definition' })<CR>", 'LSP type definitions' },
-}
--- stylua: ignore end
-
-for _, mapping in ipairs(mappings) do
-  local mode, lhs, rhs, desc = unpack(mapping)
-  vim.keymap.set(mode, lhs, rhs, { desc = desc })
-end
+vim.keymap.set('n', 'K', '<Cmd>lua vim.lsp.buf.hover()<CR>', { desc = 'Hover symbol' })
+vim.keymap.set('i', '<C-k>', '<Cmd>lua vim.lsp.buf.signature_help()<CR>', { desc = 'Signature help' })
+vim.keymap.set({ 'n', 'x' }, '<Leader>la', '<Cmd>lua vim.lsp.buf.code_action()<CR>', { desc = 'Code action' })
+vim.keymap.set('n', 'E', '<Cmd>lua vim.diagnostic.open_float()<CR>', { desc = 'Hover diagnostic' })
+local diagnostics = "<Cmd>lua MiniExtra.pickers.diagnostic({ scope = 'all' })<CR>"
+vim.keymap.set('n', '<Leader>fd', diagnostics, { desc = 'Diagnostics' })
+local definitions = "<Cmd>lua MiniExtra.pickers.lsp({ scope = 'definition' })<CR>"
+vim.keymap.set('n', '<Leader>ld', definitions, { desc = 'LSP definitions' })
+local document_symbol = "<Cmd>lua MiniExtra.pickers.lsp({ scope = 'document_symbol' })<CR>"
+vim.keymap.set('n', '<Leader>ls', document_symbol, { desc = 'LSP document symbols' })
+local workspace_symbol = "<Cmd>lua MiniExtra.pickers.lsp({ scope = 'workspace_symbol' })<CR>"
+vim.keymap.set('n', '<Leader>lS', workspace_symbol, { desc = 'LSP workspace symbols' })
+local implementations = "<Cmd>lua MiniExtra.pickers.lsp({ scope = 'implementation' })<CR>"
+vim.keymap.set('n', '<Leader>li', implementations, { desc = 'LSP implementations' })
+local references = "<Cmd>lua MiniExtra.pickers.lsp({ scope = 'references' })<CR>"
+vim.keymap.set('n', '<Leader>lr', references, { desc = 'LSP references' })
+local typedefs = "<Cmd>lua MiniExtra.pickers.lsp({ scope = 'type_definition' })<CR>"
+vim.keymap.set('n', '<Leader>lt', typedefs, { desc = 'LSP type definitions' })
 
 local servers = {
   'gopls',
   'tsc',
   'lua_ls',
   'rust_analyzer',
-  -- 'oxlint',
-  -- 'oxfmt',
 }
 
 vim.lsp.enable(servers)

@@ -1,8 +1,5 @@
 local function later(f) require('mini.misc').safely('later', f) end
 
-vim.o.termguicolors = true
-vim.o.background = 'dark'
-
 local hues = require('mini.hues')
 local palette = hues.make_palette({
   background = '#292c2f',
@@ -12,18 +9,15 @@ local palette = hues.make_palette({
 
 palette.bg_edge = '#33363a'
 palette.bg_mid = '#344255'
-
--- stylua: ignore start
-palette.red,     palette.red_bg    = '#d67869', '#6f2f2f'
-palette.orange,  palette.orange_bg = '#df885f', '#60452f'
-palette.yellow,  palette.yellow_bg = '#c09f6f', '#51512f'
-palette.green,   palette.green_bg  = '#70bb70', '#2a533f'
-palette.cyan,    palette.cyan_bg   = '#7ac0b9', '#354f6f'
-palette.azure,   palette.azure_bg  = '#8fb8ea', '#3f4273'
-palette.blue,    palette.blue_bg   = '#80a4e0', '#3f4273'
-palette.purple,  palette.purple_bg = '#cfa0e8', '#66395a'
-palette.accent,  palette.accent_bg = '#d67869', '#4a2034'
--- stylua: ignore end
+palette.red, palette.red_bg = '#d67869', '#6f2f2f'
+palette.orange, palette.orange_bg = '#df885f', '#60452f'
+palette.yellow, palette.yellow_bg = '#c09f6f', '#51512f'
+palette.green, palette.green_bg = '#70bb70', '#2a533f'
+palette.cyan, palette.cyan_bg = '#7ac0b9', '#354f6f'
+palette.azure, palette.azure_bg = '#8fb8ea', '#3f4273'
+palette.blue, palette.blue_bg = '#80a4e0', '#3f4273'
+palette.purple, palette.purple_bg = '#cfa0e8', '#66395a'
+palette.accent, palette.accent_bg = '#d67869', '#4a2034'
 
 hues.apply_palette(palette)
 
@@ -32,10 +26,7 @@ require('mini.statuscolumn').setup()
 require('mini.operators').setup()
 
 require('mini.files').setup({
-  content = {
-    -- Show no icons
-    prefix = function() end,
-  },
+  content = { prefix = function() end },
   mappings = {
     go_in_plus = '<CR>',
     go_out_plus = '-',
@@ -51,22 +42,10 @@ require('mini.files').setup({
   },
 })
 
--- stylua: ignore start
 vim.keymap.set('n', '<Leader>ef', '<Cmd>lua MiniFiles.open()<CR>', { desc = 'Toggle file explorer' })
-vim.keymap.set('n', '<Leader>ee', '<Cmd>lua MiniFiles.open(vim.api.nvim_buf_get_name(0))<CR>', { desc = 'Toggle file explorer (Here)' })
--- stylua: ignore end
+local open_here = '<Cmd>lua MiniFiles.open(vim.api.nvim_buf_get_name(0))<CR>'
+vim.keymap.set('n', '<Leader>ee', open_here, { desc = 'Toggle file explorer (Here)' })
 
-require('mini.indentscope').setup({
-  options = {
-    border = 'both',
-    indent_at_cursor = true,
-    n_lines = 10000,
-    try_as_border = true,
-  },
-  symbol = '╎',
-})
-
-vim.o.completeopt = 'menuone,noselect,fuzzy,nosort'
 local completion = require('mini.completion')
 completion.setup({
   lsp_completion = { source_func = 'omnifunc', auto_setup = false },
@@ -142,17 +121,17 @@ later(function()
   end
 end)
 
--- stylua: ignore start
 vim.keymap.set('n', '<Leader>ff', '<Cmd>Pick files<CR>', { desc = 'Find files' })
 vim.keymap.set('n', '<Leader>fg', '<Cmd>Pick grep<CR>', { desc = 'Grep' })
 vim.keymap.set('n', '<Leader>fs', '<Cmd>lua MiniPick.builtin.grep_live()<CR>', { desc = 'Live grep' })
 vim.keymap.set('n', '<Leader>fb', '<Cmd>lua MiniPick.builtin.buffers()<CR>', { desc = 'Find buffers' })
 vim.keymap.set('n', '<Leader>fh', '<Cmd>lua MiniPick.builtin.help()<CR>', { desc = 'Find help' })
-vim.keymap.set('n', '<Leader>fl', "<Cmd>lua MiniExtra.pickers.buf_lines({ scope = 'current' })<CR>", { desc = 'Buffer lines' })
+local lines = "<Cmd>lua MiniExtra.pickers.buf_lines({ scope = 'current' })<CR>"
+vim.keymap.set('n', '<Leader>fl', lines, { desc = 'Buffer lines' })
 vim.keymap.set('n', '<Leader>fo', '<Cmd>lua MiniExtra.pickers.oldfiles()<CR>', { desc = 'Old files' })
 vim.keymap.set('n', '<Leader>fk', '<Cmd>lua MiniExtra.pickers.keymaps()<CR>', { desc = 'Keymaps' })
-vim.keymap.set('n', '<Leader>f:', "<Cmd>lua MiniExtra.pickers.history({ scope = ':' })<CR>", { desc = 'Command history' })
--- stylua: ignore end
+local cmd_hist = "<Cmd>lua MiniExtra.pickers.history({ scope = ':' })<CR>"
+vim.keymap.set('n', '<Leader>f:', cmd_hist, { desc = 'Command history' })
 
 later(function()
   local ai = require('mini.ai')

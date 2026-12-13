@@ -1,5 +1,8 @@
 vim.g.mapleader = ' '
 
+vim.o.completeopt = 'menuone,noselect,fuzzy,nosort'
+vim.o.termguicolors = true
+vim.o.background = 'dark'
 vim.o.mouse = 'a'
 vim.o.mousescroll = 'ver:1,hor:3'
 vim.o.undofile = true
@@ -30,12 +33,13 @@ vim.o.smartindent = true
 vim.o.softtabstop = 2
 vim.o.tabstop = 2
 vim.o.virtualedit = 'block'
-vim.o.colorcolumn = '+1' -- Mark 'textwidth' when it is set
-vim.o.formatoptions = 'rqnl1j' -- Better comment and list formatting
+-- Mark 'textwidth' when it is set
+vim.o.colorcolumn = '+1'
+-- Better comment and list formatting
+vim.o.formatoptions = 'rqnl1j'
 -- Start of a list item for `gq`/`gw`: a digit, -, + or *, optionally followed
 -- by . or ), then at least one space.
 vim.o.formatlistpat = [[^\s*[0-9\-\+\*]\+[\.\)]*\s\+]]
-
 -- Command-line completion: fuzzy popup menu that opens as you type, without
 -- inserting anything until an item is picked. Buffers sort by last use.
 vim.o.wildoptions = 'pum,fuzzy'
@@ -65,43 +69,32 @@ vim.api.nvim_create_autocmd('TextYankPost', {
   callback = function() vim.hl.hl_op({ higroup = 'Visual', timeout = 200 }) end,
 })
 
-
--- stylua: ignore start
----@type [string|table, string, string, string][]
-local mappings = {
-    { { 'n', 'v', 'i', 'o' }, '<Esc>',              '<Esc><Cmd>noh<CR>',       'Clear highlights' },
-    { { 'n', 'x' },           '<C-d>',              '<C-d>zz',                 'Scroll down and center'},
-    { { 'n', 'x' },           '<C-u>',              '<C-u>zz',                 'Scroll up and center'},
-    { 'x',                    'p',                  'P',                       'Paste in visual mode' },
-    { 'c',                    '<C-a>',              '<Home>',                  'Move to start of command line' },
-    { 'c',                    '<C-e>',              '<End>',                   'Move to end of command line' },
-    { 'c',                    '<C-f>',              '<Right>',                 'Move forward one character' },
-    { 'c',                    '<M-h>',              '<C-f>',                   'Open command-line window' },
-    { 'c',                    '<C-b>',              '<Left>',                  'Move backward one character' },
-    { 'c',                    '<M-f>',              '<C-Right>',               'Move forward one word' },
-    { 'c',                    '<M-b>',              '<C-Left>',                'Move backward one word' },
-    { 'c',                    '<C-u>',              '<End><C-u>',              'Delete entire command line' },
-    { 'c',                    '<C-w>',              '<C-w>',                   'Delete previous word' },
-    { 'n',                    'Y',                  'yg_',                     'Yank to end of line' },
-    { 'x',                    '>',                  '>gv',                     'Indent block' },
-    { 'x',                    '<',                  '<gv',                     'Deindent block' },
-    { 'n',                    '<Leader>uw',         '<Cmd>setlocal wrap!<CR>', 'Toggle linewrap' },
-    { 'n',                    '<Leader>wc',         '<C-w>c',                  'Close current window' },
-    { 'n',                    '<Leader>wL',         '<C-w>L',                  'Move window to the far right' },
-    { 'n',                    '<Leader>wK',         '<C-w>K',                  'Move window to the top' },
-    { 'n',                    '<Leader>wH',         '<C-w>H',                  'Move window to the far left' },
-    { 'n',                    '<Leader>wJ',         '<C-w>J',                  'Move window to the bottom' },
-    { 'n',                    '<Leader>wo',         '<C-w>o',                  'Close other windows' },
-    { 'n',                    '<Leader>ws',         '<C-w>s',                  'Split window horizontally'},
-    { 'n',                    '<Leader>wv',         '<C-w>v',                  'Split window vertically'},
-    { 'n',                    '<Leader>wx',         '<C-w>x',                  'Exchange current window' }
-}
--- stylua: ignore end
-
-for _, mapping in ipairs(mappings) do
-  local mode, lhs, rhs, desc = unpack(mapping)
-  vim.keymap.set(mode, lhs, rhs, { desc = desc })
-end
+vim.keymap.set({ 'n', 'v', 'i', 'o' }, '<Esc>', '<Esc><Cmd>noh<CR>', { desc = 'Clear highlights' })
+vim.keymap.set({ 'n', 'x' }, '<C-d>', '<C-d>zz', { desc = 'Scroll down and center' })
+vim.keymap.set({ 'n', 'x' }, '<C-u>', '<C-u>zz', { desc = 'Scroll up and center' })
+vim.keymap.set('x', 'p', 'P', { desc = 'Paste in visual mode' })
+vim.keymap.set('c', '<C-a>', '<Home>', { desc = 'Move to start of command line' })
+vim.keymap.set('c', '<C-e>', '<End>', { desc = 'Move to end of command line' })
+vim.keymap.set('c', '<C-f>', '<Right>', { desc = 'Move forward one character' })
+vim.keymap.set('c', '<M-h>', '<C-f>', { desc = 'Open command-line window' })
+vim.keymap.set('c', '<C-b>', '<Left>', { desc = 'Move backward one character' })
+vim.keymap.set('c', '<M-f>', '<C-Right>', { desc = 'Move forward one word' })
+vim.keymap.set('c', '<M-b>', '<C-Left>', { desc = 'Move backward one word' })
+vim.keymap.set('c', '<C-u>', '<End><C-u>', { desc = 'Delete entire command line' })
+vim.keymap.set('c', '<C-w>', '<C-w>', { desc = 'Delete previous word' })
+vim.keymap.set('n', 'Y', 'yg_', { desc = 'Yank to end of line' })
+vim.keymap.set('x', '>', '>gv', { desc = 'Indent block' })
+vim.keymap.set('x', '<', '<gv', { desc = 'Deindent block' })
+vim.keymap.set('n', '<Leader>uw', '<Cmd>setlocal wrap!<CR>', { desc = 'Toggle linewrap' })
+vim.keymap.set('n', '<Leader>wc', '<C-w>c', { desc = 'Close current window' })
+vim.keymap.set('n', '<Leader>wL', '<C-w>L', { desc = 'Move window to the far right' })
+vim.keymap.set('n', '<Leader>wK', '<C-w>K', { desc = 'Move window to the top' })
+vim.keymap.set('n', '<Leader>wH', '<C-w>H', { desc = 'Move window to the far left' })
+vim.keymap.set('n', '<Leader>wJ', '<C-w>J', { desc = 'Move window to the bottom' })
+vim.keymap.set('n', '<Leader>wo', '<C-w>o', { desc = 'Close other windows' })
+vim.keymap.set('n', '<Leader>ws', '<C-w>s', { desc = 'Split window horizontally' })
+vim.keymap.set('n', '<Leader>wv', '<C-w>v', { desc = 'Split window vertically' })
+vim.keymap.set('n', '<Leader>wx', '<C-w>x', { desc = 'Exchange current window' })
 
 -- History keys close the completion menu first, as it is open while typing.
 local function history(key)
