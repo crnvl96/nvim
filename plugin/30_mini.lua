@@ -66,6 +66,23 @@ require('mini.indentscope').setup({
   symbol = '╎',
 })
 
+vim.o.completeopt = 'menuone,noselect,fuzzy,nosort'
+local completion = require('mini.completion')
+completion.setup({
+  lsp_completion = { source_func = 'omnifunc', auto_setup = false },
+})
+
+vim.lsp.config('*', { capabilities = completion.get_lsp_capabilities() })
+vim.api.nvim_create_autocmd('LspAttach', {
+  callback = function(event) vim.bo[event.buf].omnifunc = 'v:lua.MiniCompletion.completefunc_lsp' end,
+  desc = 'Use mini.completion for LSP completion',
+})
+
+local map_multistep = require('mini.keymap').map_multistep
+map_multistep({ 'i', 's' }, '<Tab>', { 'pmenu_next' })
+map_multistep({ 'i', 's' }, '<S-Tab>', { 'pmenu_prev' })
+map_multistep('i', '<CR>', { 'pmenu_accept' })
+
 later(function()
   require('mini.extra').setup()
   require('mini.align').setup()
@@ -107,7 +124,11 @@ later(function()
     local rerun = function() MiniPick.registry.grep(local_opts) end
     local add_glob = function()
       local glob = vim.fn.input('Glob pattern (empty clears all): ')
-      if glob == '' then local_opts.globs = {} else table.insert(local_opts.globs, glob) end
+      if glob == '' then
+        local_opts.globs = {}
+      else
+        table.insert(local_opts.globs, glob)
+      end
       rerun()
     end
     local switch_method = function()
@@ -115,7 +136,8 @@ later(function()
       rerun()
     end
 
-    local mappings = { add_glob = { char = '<C-o>', func = add_glob }, switch_method = { char = '<C-e>', func = switch_method } }
+    local mappings =
+      { add_glob = { char = '<C-o>', func = add_glob }, switch_method = { char = '<C-e>', func = switch_method } }
     return MiniPick.builtin.grep(local_opts, { mappings = mappings })
   end
 end)

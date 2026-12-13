@@ -1,33 +1,3 @@
-local function later(f) require('mini.misc').safely('later', f) end
-
-local cmp = require('blink.cmp')
-
-later(function()
-  cmp.setup({
-    keymap = { preset = 'super-tab' },
-    sources = {
-      default = function() return { 'lsp', 'path' } end,
-    },
-    completion = {
-      menu = {
-        draw = {
-          -- No icons: show the item kind as text instead of a nerd font icon
-          columns = { { 'label', 'label_description', gap = 1 }, { 'kind' } },
-        },
-      },
-    },
-    cmdline = {
-      enabled = true,
-      keymap = { preset = 'inherit' },
-      sources = { default = { 'cmdline', 'buffer', 'path' } },
-      completion = {
-        menu = { auto_show = true },
-      },
-    },
-    fuzzy = { implementation = 'rust' },
-  })
-end)
-
 local languages = {
   'lua',
   'vimdoc',

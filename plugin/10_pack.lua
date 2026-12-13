@@ -8,14 +8,6 @@ vim.api.nvim_create_autocmd('PackChanged', {
       if vim.fn.exists(':TSUpdate') == 0 then vim.cmd.packadd('nvim-treesitter') end
       vim.cmd('TSUpdate')
     end
-
-    if data.spec.name == 'blink.cmp' and vim.tbl_contains({ 'install', 'update' }, data.kind) then
-      if not data.active then
-        vim.cmd.packadd('blink.lib')
-        vim.cmd.packadd('blink.cmp')
-      end
-      require('blink.cmp').build():pwait()
-    end
   end,
   desc = 'Run plugin update hooks',
 })
@@ -27,6 +19,4 @@ vim.pack.add({
   'https://github.com/nvim-treesitter/nvim-treesitter-textobjects',
   'https://github.com/neovim/nvim-lspconfig',
   'https://github.com/stevearc/conform.nvim',
-  'https://github.com/saghen/blink.lib',
-  'https://github.com/saghen/blink.cmp',
 })
