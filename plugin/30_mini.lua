@@ -151,6 +151,7 @@ vim.keymap.set('n', '<Leader>fh', '<Cmd>lua MiniPick.builtin.help()<CR>', { desc
 vim.keymap.set('n', '<Leader>fl', "<Cmd>lua MiniExtra.pickers.buf_lines({ scope = 'current' })<CR>", { desc = 'Buffer lines' })
 vim.keymap.set('n', '<Leader>fo', '<Cmd>lua MiniExtra.pickers.oldfiles()<CR>', { desc = 'Old files' })
 vim.keymap.set('n', '<Leader>fk', '<Cmd>lua MiniExtra.pickers.keymaps()<CR>', { desc = 'Keymaps' })
+vim.keymap.set('n', '<Leader>f:', "<Cmd>lua MiniExtra.pickers.history({ scope = ':' })<CR>", { desc = 'Command history' })
 -- stylua: ignore end
 
 later(function()

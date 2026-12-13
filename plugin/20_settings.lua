@@ -36,6 +36,20 @@ vim.o.formatoptions = 'rqnl1j' -- Better comment and list formatting
 -- by . or ), then at least one space.
 vim.o.formatlistpat = [[^\s*[0-9\-\+\*]\+[\.\)]*\s\+]]
 
+-- Command-line completion: fuzzy popup menu that opens as you type, without
+-- inserting anything until an item is picked. Buffers sort by last use.
+vim.o.wildoptions = 'pum,fuzzy'
+vim.o.wildmode = 'noselect:lastused,full'
+vim.o.wildignorecase = true -- 'fuzzy' does not apply to file names
+vim.o.pumheight = 15
+
+vim.api.nvim_create_autocmd('CmdlineChanged', {
+  group = vim.api.nvim_create_augroup('CmdlineAutocomplete', { clear = true }),
+  pattern = { ':', '/', '?' },
+  desc = 'Autocomplete the command line',
+  callback = function() vim.fn.wildtrigger() end,
+})
+
 -- Don't auto-wrap comments or add a comment leader after `o`. Done on FileType
 -- so filetype plugins can't turn them back on.
 vim.api.nvim_create_autocmd('FileType', {
@@ -66,8 +80,6 @@ local mappings = {
     { 'c',                    '<C-b>',              '<Left>',                  'Move backward one character' },
     { 'c',                    '<M-f>',              '<C-Right>',               'Move forward one word' },
     { 'c',                    '<M-b>',              '<C-Left>',                'Move backward one word' },
-    { 'c',                    '<C-p>',              '<S-Up>',                  'Previous command in history' },
-    { 'c',                    '<C-n>',              '<S-Down>',                'Next command in history' },
     { 'c',                    '<C-u>',              '<End><C-u>',              'Delete entire command line' },
     { 'c',                    '<C-w>',              '<C-w>',                   'Delete previous word' },
     { 'n',                    'Y',                  'yg_',                     'Yank to end of line' },
@@ -90,3 +102,10 @@ for _, mapping in ipairs(mappings) do
   local mode, lhs, rhs, desc = unpack(mapping)
   vim.keymap.set(mode, lhs, rhs, { desc = desc })
 end
+
+-- History keys close the completion menu first, as it is open while typing.
+local function history(key)
+  return function() return vim.fn.wildmenumode() == 1 and '<C-e>' .. key or key end
+end
+vim.keymap.set('c', '<C-p>', history('<S-Up>'), { expr = true, desc = 'Previous command in history' })
+vim.keymap.set('c', '<C-n>', history('<S-Down>'), { expr = true, desc = 'Next command in history' })
