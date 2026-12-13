@@ -59,7 +59,12 @@ if #missing > 0 then require('nvim-treesitter').install(missing) end
 vim.api.nvim_create_autocmd('FileType', {
   pattern = vim
     .iter(languages)
-    :map(function(language) return vim.treesitter.language.get_filetypes(language) end)
+    :map(
+      ---@param language string
+      -- LuaLS misreads Iter:map's variadic generics as requiring 2+ returns.
+      ---@diagnostic disable-next-line: missing-return-value
+      function(language) return vim.treesitter.language.get_filetypes(language) end
+    )
     :flatten()
     :totable(),
   callback = function(event) vim.treesitter.start(event.buf) end,
@@ -109,71 +114,4 @@ conform.setup({
     ['_'] = { 'trim_whitespace', 'trim_newlines' },
     ['*'] = { 'trim_whitespace', 'trim_newlines' },
   },
-})
-
-require('gitsigns').setup({
-  signs = {
-    add = { text = '▒' },
-    change = { text = '▒' },
-    delete = { text = '▒' },
-    topdelete = { text = '▒' },
-    changedelete = { text = '▒' },
-    untracked = { text = '▒' },
-  },
-  signs_staged = {
-    add = { text = '▒' },
-    change = { text = '▒' },
-    delete = { text = '▒' },
-    topdelete = { text = '▒' },
-    changedelete = { text = '▒' },
-    untracked = { text = '▒' },
-  },
-  attach_to_untracked = true,
-  on_attach = function(bufnr)
-    local gitsigns = require('gitsigns')
-
-    local function goto_next_hunk()
-      if vim.wo.diff then
-        vim.cmd.normal({ ']c', bang = true })
-      else
-        gitsigns.nav_hunk('next')
-      end
-    end
-
-    local function goto_prev_hunk()
-      if vim.wo.diff then
-        vim.cmd.normal({ '[c', bang = true })
-      else
-        gitsigns.nav_hunk('prev')
-      end
-    end
-
-    -- stylua: ignore
-    local m = {
-      { { 'o', 'x' }, 'ih', gitsigns.select_hunk, 'Select hunk' },
-      { 'v',  '<leader>hs', function() gitsigns.stage_hunk({ vim.fn.line('.'), vim.fn.line('v') }) end, 'Stage hunk' },
-      { 'v',  '<leader>hr', function() gitsigns.reset_hunk({ vim.fn.line('.'), vim.fn.line('v') }) end, 'Reset hunk' },
-      { 'n',          '[c', goto_next_hunk,                                                             'Next hunk'  },
-      { 'n',          ']c', goto_prev_hunk,                                                             'Prev hunk'  },
-      { 'n',  '<leader>hs', gitsigns.stage_hunk,                                                        'Stage hunk' },
-      { 'n',  '<leader>hr', gitsigns.reset_hunk,                                                        'Reset hunk' },
-      { 'n',  '<leader>hS', gitsigns.stage_buffer,                                                      'Stage buffer' },
-      { 'n',  '<leader>hR', gitsigns.reset_buffer,                                                      'Reset buffer' },
-      { 'n',  '<leader>hp', gitsigns.preview_hunk,                                                      'Preview hunk' },
-      { 'n',  '<leader>hi', gitsigns.preview_hunk_inline,                                               'Preview hunk inline' },
-      { 'n',  '<leader>hb', function() gitsigns.blame_line({ full = true }) end,                        'Blame line' },
-      { 'n',  '<leader>hd', gitsigns.diffthis,                                                          'Diff this' },
-      { 'n',  '<leader>hD', function() gitsigns.diffthis('~') end,                                      'Diff this against ~' },
-      { 'n',  '<leader>hQ', function() gitsigns.setqflist('all') end,                                   'Populate QF list' },
-      { 'n',  '<leader>hq', gitsigns.setqflist,                                                         'Populate QF list' },
-      { 'n',  '<leader>ub', gitsigns.toggle_current_line_blame,                                         'Toggle line blame' },
-      { 'n',  '<leader>uw', gitsigns.toggle_word_diff,                                                  'Toggle word diff' },
-    }
-
-    for _, mapping in ipairs(m) do
-      local mode, lhs, rhs, desc = unpack(mapping)
-      ---@diagnostic disable-next-line: param-type-mismatch, assign-type-mismatch
-      vim.keymap.set(mode, lhs, rhs, { desc = desc, buffer = bufnr })
-    end
-  end,
 })
