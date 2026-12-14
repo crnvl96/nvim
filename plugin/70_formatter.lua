@@ -17,6 +17,7 @@ later(function()
     formatters_by_ft = {
       json = { 'oxfmt' },
       jsonc = { 'oxfmt' },
+      markdown = { 'oxfmt' },
       lua = { 'stylua' },
       ['_'] = { 'trim_whitespace', 'trim_newlines' },
       ['*'] = { 'trim_whitespace', 'trim_newlines' },
