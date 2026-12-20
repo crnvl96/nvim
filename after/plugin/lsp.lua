@@ -1,5 +1,4 @@
--- h MiniMisc.safely()
-local function later(f) require('mini.misc').safely('later', f) end
+local later = require('safely').later
 
 later(function()
   local diagnostics = "<Cmd>lua MiniExtra.pickers.diagnostic({ scope = 'all' })<CR>"

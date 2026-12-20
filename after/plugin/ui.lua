@@ -1,6 +1,12 @@
--- h MiniMisc.safely()
-local function now(f) require('mini.misc').safely('now', f) end
-local function later(f) require('mini.misc').safely('later', f) end
+local yank_group = vim.api.nvim_create_augroup('HighlightYank', { clear = true })
+vim.api.nvim_create_autocmd('TextYankPost', {
+  group = yank_group,
+  desc = 'Briefly highlight yanked text',
+  callback = function() vim.hl.hl_op({ higroup = 'Visual', timeout = 200 }) end,
+})
+
+local safely = require('safely')
+local now, later = safely.now, safely.later
 
 vim.o.termguicolors = true
 vim.o.background = 'dark'

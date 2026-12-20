@@ -1,5 +1,12 @@
--- h MiniMisc.safely()
-local function later(f) require('mini.misc').safely('later', f) end
+-- Don't auto-wrap comments or add a comment leader after `o`. Done on FileType
+-- so filetype plugins can't turn them back on.
+vim.api.nvim_create_autocmd('FileType', {
+  group = vim.api.nvim_create_augroup('FormatOptions', { clear = true }),
+  desc = "Proper 'formatoptions'",
+  callback = function() vim.cmd('setlocal formatoptions-=c formatoptions-=o') end,
+})
+
+local later = require('safely').later
 
 vim.o.autoindent = true
 vim.o.smartindent = true

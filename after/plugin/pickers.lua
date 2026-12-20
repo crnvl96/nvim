@@ -1,68 +1,8 @@
--- h MiniMisc.safely()
-local function later(f) require('mini.misc').safely('later', f) end
+local later = require('safely').later
 
-later(function() require('mini.operators').setup() end)
-later(function() require('mini.extra').setup() end)
-later(function() require('mini.align').setup() end)
-later(function() require('mini.splitjoin').setup() end)
+vim.env.RIPGREP_CONFIG_PATH = vim.fn.stdpath('config') .. '/ripgreprc'
 
 later(function()
-  local ai = require('mini.ai')
-  ai.setup({
-    custom_textobjects = {
-      g = MiniExtra.gen_ai_spec.buffer(),
-      f = ai.gen_spec.treesitter({
-        a = '@function.outer',
-        i = '@function.inner',
-      }),
-    },
-    search_method = 'cover',
-  })
-end)
-
-later(function()
-  require('mini.files').setup({
-    content = { prefix = function() end },
-    mappings = {
-      go_in_plus = '<CR>',
-      go_out_plus = '-',
-      go_in = '',
-      go_out = '',
-    },
-    windows = {
-      max_number = math.huge,
-      preview = true,
-      width_focus = 50,
-      width_nofocus = 15,
-      width_preview = 80,
-    },
-  })
-
-  local open_here = '<Cmd>lua MiniFiles.open(vim.api.nvim_buf_get_name(0))<CR>'
-
-  vim.keymap.set('n', '<Leader>ef', '<Cmd>lua MiniFiles.open()<CR>', { desc = 'Toggle file explorer' })
-  vim.keymap.set('n', '<Leader>ee', open_here, { desc = 'Toggle file explorer (Here)' })
-end)
-
-later(
-  function()
-    require('mini.surround').setup({
-      mappings = {
-        add = 'sa',
-        delete = 'sd',
-        replace = 'sr',
-        find = '',
-        find_left = '',
-        highlight = '',
-        suffix_last = '',
-        suffix_next = '',
-      },
-    })
-  end
-)
-
-later(function()
-  vim.env.RIPGREP_CONFIG_PATH = vim.fn.stdpath('config') .. '/ripgreprc'
   local pick = require('mini.pick')
   pick.setup({ source = { show = pick.default_show } })
 
