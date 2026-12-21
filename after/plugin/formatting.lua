@@ -21,13 +21,19 @@ later(function()
 
   conform.setup({
     format_on_save = function(bufnr) return { bufnr = bufnr, timeout_ms = 1000, lsp_format = 'fallback' } end,
+    notify_on_error = false,
+    notify_no_formatters = false,
+    formatters = {
+      prettier = { require_cwd = true },
+      oxfmt = { require_cwd = true },
+    },
     formatters_by_ft = {
+      ['_'] = { 'trim_whitespace', 'trim_newlines' },
+      go = { name = 'gopls', lsp_format = 'prefer' },
       json = { 'oxfmt' },
       jsonc = { 'oxfmt' },
       markdown = { 'oxfmt' },
       lua = { 'stylua' },
-      ['_'] = { 'trim_whitespace', 'trim_newlines' },
-      ['*'] = { 'trim_whitespace', 'trim_newlines' },
     },
   })
 end)
