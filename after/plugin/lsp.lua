@@ -1,5 +1,7 @@
 local later = require('safely').later
 
+vim.g.lsp_enabled = false
+
 -- Health checks: LSP servers required by specific language features.
 -- Kept close to the LSP config since each server is only needed for its
 -- respective language. Non-blocking: shows a notification, Neovim keeps running.
@@ -41,17 +43,41 @@ later(function()
   local references = "<Cmd>lua MiniExtra.pickers.lsp({ scope = 'references' })<CR>"
   local typedefs = "<Cmd>lua MiniExtra.pickers.lsp({ scope = 'type_definition' })<CR>"
 
-  vim.keymap.set('n', 'K', '<Cmd>lua vim.lsp.buf.hover()<CR>', { desc = 'Hover symbol' })
-  vim.keymap.set('i', '<C-k>', '<Cmd>lua vim.lsp.buf.signature_help()<CR>', { desc = 'Signature help' })
-  vim.keymap.set({ 'n', 'x' }, '<Leader>la', '<Cmd>lua vim.lsp.buf.code_action()<CR>', { desc = 'Code action' })
-  vim.keymap.set('n', 'E', '<Cmd>lua vim.diagnostic.open_float()<CR>', { desc = 'Hover diagnostic' })
-  vim.keymap.set('n', '<Leader>fd', diagnostics, { desc = 'Diagnostics' })
-  vim.keymap.set('n', '<Leader>ld', definitions, { desc = 'LSP definitions' })
-  vim.keymap.set('n', '<Leader>ls', document_symbol, { desc = 'LSP document symbols' })
-  vim.keymap.set('n', '<Leader>lS', workspace_symbol, { desc = 'LSP workspace symbols' })
-  vim.keymap.set('n', '<Leader>li', implementations, { desc = 'LSP implementations' })
-  vim.keymap.set('n', '<Leader>lr', references, { desc = 'LSP references' })
-  vim.keymap.set('n', '<Leader>lt', typedefs, { desc = 'LSP type definitions' })
+  local lsp_keymaps = {
+    { mode = 'n', lhs = 'K', rhs = '<Cmd>lua vim.lsp.buf.hover()<CR>', desc = 'Hover symbol' },
+    {
+      mode = 'i',
+      lhs = '<C-k>',
+      rhs = '<Cmd>lua vim.lsp.buf.signature_help()<CR>',
+      desc = 'Signature help',
+    },
+    {
+      mode = { 'n', 'x' },
+      lhs = '<Leader>la',
+      rhs = '<Cmd>lua vim.lsp.buf.code_action()<CR>',
+      desc = 'Code action',
+    },
+    { mode = 'n', lhs = 'E', rhs = '<Cmd>lua vim.diagnostic.open_float()<CR>', desc = 'Hover diagnostic' },
+    { mode = 'n', lhs = '<Leader>fd', rhs = diagnostics, desc = 'Diagnostics' },
+    { mode = 'n', lhs = '<Leader>ld', rhs = definitions, desc = 'LSP definitions' },
+    { mode = 'n', lhs = '<Leader>ls', rhs = document_symbol, desc = 'LSP document symbols' },
+    { mode = 'n', lhs = '<Leader>lS', rhs = workspace_symbol, desc = 'LSP workspace symbols' },
+    { mode = 'n', lhs = '<Leader>li', rhs = implementations, desc = 'LSP implementations' },
+    { mode = 'n', lhs = '<Leader>lr', rhs = references, desc = 'LSP references' },
+    { mode = 'n', lhs = '<Leader>lt', rhs = typedefs, desc = 'LSP type definitions' },
+  }
+
+  local function set_lsp_keymaps()
+    for _, map in ipairs(lsp_keymaps) do
+      vim.keymap.set(map.mode, map.lhs, map.rhs, { desc = map.desc })
+    end
+  end
+
+  local function unset_lsp_keymaps()
+    for _, map in ipairs(lsp_keymaps) do
+      pcall(vim.keymap.del, map.mode, map.lhs)
+    end
+  end
 
   local servers = {
     'gopls',
@@ -60,5 +86,21 @@ later(function()
     'rust_analyzer',
   }
 
-  vim.lsp.enable(servers)
+  local function toggle_lsp()
+    vim.g.lsp_enabled = not vim.g.lsp_enabled
+    if vim.g.lsp_enabled then
+      set_lsp_keymaps()
+    else
+      unset_lsp_keymaps()
+    end
+    vim.lsp.enable(servers, vim.g.lsp_enabled)
+    vim.notify('LSP ' .. (vim.g.lsp_enabled and 'enabled' or 'disabled'))
+  end
+
+  vim.keymap.set('n', '<Leader>ul', toggle_lsp, { desc = 'Toggle LSP' })
+
+  if vim.g.lsp_enabled then
+    set_lsp_keymaps()
+    vim.lsp.enable(servers)
+  end
 end)
