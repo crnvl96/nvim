@@ -10,15 +10,17 @@ local later = require('safely').later
 -- fd is required for the "Find files" feature.
 local function check_fd()
   if vim.fn.executable('fd') == 0 then
-    vim.schedule(function()
-      vim.notify(
-        '[healthcheck] fd is not installed.\n'
-          .. '  Install fd and restart Neovim. '
-          .. 'MiniPick uses fd for the "Find files" picker.',
-        vim.log.levels.ERROR,
-        { title = 'Health check failed' }
-      )
-    end)
+    vim.schedule(
+      function()
+        vim.notify(
+          '[healthcheck] fd is not installed.\n'
+            .. '  Install fd and restart Neovim. '
+            .. 'MiniPick uses fd for the "Find files" picker.',
+          vim.log.levels.ERROR,
+          { title = 'Health check failed' }
+        )
+      end
+    )
   end
 end
 
@@ -33,15 +35,17 @@ vim.env.RIPGREP_CONFIG_PATH = vim.fn.stdpath('config') .. '/ripgreprc'
 
 local function check_rg()
   if vim.fn.executable('rg') == 0 then
-    vim.schedule(function()
-      vim.notify(
-        '[healthcheck] rg is not installed.\n'
-          .. '  Install ripgrep (rg) and restart Neovim. '
-          .. 'MiniPick uses rg for grep and live grep.',
-        vim.log.levels.ERROR,
-        { title = 'Health check failed' }
-      )
-    end)
+    vim.schedule(
+      function()
+        vim.notify(
+          '[healthcheck] rg is not installed.\n'
+            .. '  Install ripgrep (rg) and restart Neovim. '
+            .. 'MiniPick uses rg for grep and live grep.',
+          vim.log.levels.ERROR,
+          { title = 'Health check failed' }
+        )
+      end
+    )
   end
 end
 

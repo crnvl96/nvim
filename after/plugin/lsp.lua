@@ -5,36 +5,29 @@ local later = require('safely').later
 -- respective language. Non-blocking: shows a notification, Neovim keeps running.
 local function check_lsp_server(name, message)
   if vim.fn.executable(name) == 0 then
-    vim.schedule(function()
-      vim.notify(
-        '[healthcheck] ' .. name .. ' is not installed.\n'
-          .. '  ' .. message,
-        vim.log.levels.ERROR,
-        { title = 'Health check failed' }
-      )
-    end)
+    vim.schedule(
+      function()
+        vim.notify(
+          '[healthcheck] ' .. name .. ' is not installed.\n' .. '  ' .. message,
+          vim.log.levels.ERROR,
+          { title = 'Health check failed' }
+        )
+      end
+    )
   end
 end
 
 vim.api.nvim_create_autocmd('VimEnter', {
   once = true,
   callback = function()
-    check_lsp_server(
-      'gopls',
-      'Install gopls and restart Neovim. ' .. 'Required for Go LSP and formatting.'
-    )
-    check_lsp_server(
-      'tsc',
-      'Install tsc and restart Neovim. ' .. 'Required for TypeScript LSP.'
-    )
+    check_lsp_server('gopls', 'Install gopls and restart Neovim. ' .. 'Required for Go LSP and formatting.')
+    check_lsp_server('tsc', 'Install tsc and restart Neovim. ' .. 'Required for TypeScript LSP.')
     check_lsp_server(
       'lua-language-server',
       'Install lua-language-server and restart Neovim. ' .. 'Required for Lua LSP.'
     )
-    check_lsp_server(
-      'rust_analyzer',
-      'Install rust_analyzer and restart Neovim. ' .. 'Required for Rust LSP.'
-    )
+
+    check_lsp_server('rust_analyzer', 'Install rust_analyzer and restart Neovim. ' .. 'Required for Rust LSP.')
   end,
   desc = 'Check LSP server dependencies (gopls, tsc, lua-language-server, rust_analyzer)',
 })

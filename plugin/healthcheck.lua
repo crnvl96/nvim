@@ -6,23 +6,20 @@ local M = {}
 
 local function check_executable(name, message)
   if vim.fn.executable(name) == 0 then
-    vim.schedule(function()
-      vim.notify(
-        '[healthcheck] ' .. name .. ' is not installed.\n'
-          .. '  ' .. message,
-        vim.log.levels.ERROR,
-        { title = 'Health check failed' }
-      )
-    end)
+    vim.schedule(
+      function()
+        vim.notify(
+          '[healthcheck] ' .. name .. ' is not installed.\n' .. '  ' .. message,
+          vim.log.levels.ERROR,
+          { title = 'Health check failed' }
+        )
+      end
+    )
   end
 end
 
 local function check_git()
-  check_executable(
-    'git',
-    'Install git and restart Neovim. '
-      .. 'The plugin manager (vim.pack) cannot work without it.'
-  )
+  check_executable('git', 'Install git and restart Neovim. ' .. 'The plugin manager (vim.pack) cannot work without it.')
 end
 
 -- Check C compiler: any of gcc, clang, cc is sufficient.
@@ -37,15 +34,17 @@ local function check_c_compiler()
     end
   end
   if not found then
-    vim.schedule(function()
-      vim.notify(
-        '[healthcheck] No C compiler found.\n'
-          .. '  Install one of: gcc, clang, cc. '
-          .. 'Required to build tree-sitter parsers.',
-        vim.log.levels.ERROR,
-        { title = 'Health check failed' }
-      )
-    end)
+    vim.schedule(
+      function()
+        vim.notify(
+          '[healthcheck] No C compiler found.\n'
+            .. '  Install one of: gcc, clang, cc. '
+            .. 'Required to build tree-sitter parsers.',
+          vim.log.levels.ERROR,
+          { title = 'Health check failed' }
+        )
+      end
+    )
   end
 end
 
@@ -56,15 +55,17 @@ local function check_clipboard_provider()
 
   if sysname == 'Darwin' then
     if vim.fn.executable('pbcopy') == 0 then
-      vim.schedule(function()
-        vim.notify(
-          '[healthcheck] pbcopy is not installed.\n'
-            .. '  Install pbcopy (macOS CLI tools). '
-            .. 'Required for clipboard support.',
-          vim.log.levels.ERROR,
-          { title = 'Health check failed' }
-        )
-      end)
+      vim.schedule(
+        function()
+          vim.notify(
+            '[healthcheck] pbcopy is not installed.\n'
+              .. '  Install pbcopy (macOS CLI tools). '
+              .. 'Required for clipboard support.',
+            vim.log.levels.ERROR,
+            { title = 'Health check failed' }
+          )
+        end
+      )
     end
     return
   end
@@ -75,27 +76,31 @@ local function check_clipboard_provider()
 
     if wayland then
       if vim.fn.executable('wl-copy') == 0 then
-        vim.schedule(function()
-          vim.notify(
-            '[healthcheck] wl-copy is not installed.\n'
-              .. '  Install wl-clipboard. '
-              .. 'Required for clipboard support on Wayland.',
-            vim.log.levels.ERROR,
-            { title = 'Health check failed' }
-          )
-        end)
+        vim.schedule(
+          function()
+            vim.notify(
+              '[healthcheck] wl-copy is not installed.\n'
+                .. '  Install wl-clipboard. '
+                .. 'Required for clipboard support on Wayland.',
+              vim.log.levels.ERROR,
+              { title = 'Health check failed' }
+            )
+          end
+        )
       end
     elseif x11 then
       if vim.fn.executable('xclip') == 0 and vim.fn.executable('xsel') == 0 then
-        vim.schedule(function()
-          vim.notify(
-            '[healthcheck] No X11 clipboard provider found.\n'
-              .. '  Install xclip or xsel. '
-              .. 'Required for clipboard support on X11.',
-            vim.log.levels.ERROR,
-            { title = 'Health check failed' }
-          )
-        end)
+        vim.schedule(
+          function()
+            vim.notify(
+              '[healthcheck] No X11 clipboard provider found.\n'
+                .. '  Install xclip or xsel. '
+                .. 'Required for clipboard support on X11.',
+              vim.log.levels.ERROR,
+              { title = 'Health check failed' }
+            )
+          end
+        )
       end
     end
     -- headless Linux: no clipboard provider needed

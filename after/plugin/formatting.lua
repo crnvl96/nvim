@@ -22,28 +22,23 @@ vim.o.formatlistpat = [[^\s*[0-9\-\+\*]\+[\.\)]*\s\+]]
 -- keeps running.
 local function check_formatter(name, message)
   if vim.fn.executable(name) == 0 then
-    vim.schedule(function()
-      vim.notify(
-        '[healthcheck] ' .. name .. ' is not installed.\n'
-          .. '  ' .. message,
-        vim.log.levels.ERROR,
-        { title = 'Health check failed' }
-      )
-    end)
+    vim.schedule(
+      function()
+        vim.notify(
+          '[healthcheck] ' .. name .. ' is not installed.\n' .. '  ' .. message,
+          vim.log.levels.ERROR,
+          { title = 'Health check failed' }
+        )
+      end
+    )
   end
 end
 
 vim.api.nvim_create_autocmd('VimEnter', {
   once = true,
   callback = function()
-    check_formatter(
-      'stylua',
-      'Install stylua and restart Neovim. ' .. 'Required for Lua formatting.'
-    )
-    check_formatter(
-      'oxfmt',
-      'Install oxfmt and restart Neovim. ' .. 'Required for JSON/Markdown formatting.'
-    )
+    check_formatter('stylua', 'Install stylua and restart Neovim. ' .. 'Required for Lua formatting.')
+    check_formatter('oxfmt', 'Install oxfmt and restart Neovim. ' .. 'Required for JSON/Markdown formatting.')
     check_formatter(
       'prettier',
       'Install prettier and restart Neovim. ' .. 'Configured as a formatter (currently unmapped).'
