@@ -16,26 +16,27 @@ vim.o.relativenumber = true
 vim.o.signcolumn = 'yes'
 
 now(function()
-  local hues = require('mini.hues')
-  local palette = hues.make_palette({
-    background = '#292c2f',
-    foreground = '#d0d0d0',
-    accent = 'red',
-  })
-
-  palette.bg_edge = '#33363a'
-  palette.bg_mid = '#344255'
-  palette.red, palette.red_bg = '#d67869', '#6f2f2f'
-  palette.orange, palette.orange_bg = '#df885f', '#60452f'
-  palette.yellow, palette.yellow_bg = '#c09f6f', '#51512f'
-  palette.green, palette.green_bg = '#70bb70', '#2a533f'
-  palette.cyan, palette.cyan_bg = '#7ac0b9', '#354f6f'
-  palette.azure, palette.azure_bg = '#8fb8ea', '#3f4273'
-  palette.blue, palette.blue_bg = '#80a4e0', '#3f4273'
-  palette.purple, palette.purple_bg = '#cfa0e8', '#66395a'
-  palette.accent, palette.accent_bg = '#d67869', '#4a2034'
-
-  hues.apply_palette(palette)
+  vim.cmd.colorscheme('miniblue')
+  -- local hues = require('mini.hues')
+  -- local palette = hues.make_palette({
+  --   background = '#292c2f',
+  --   foreground = '#d0d0d0',
+  --   accent = 'red',
+  -- })
+  --
+  -- palette.bg_edge = '#33363a'
+  -- palette.bg_mid = '#344255'
+  -- palette.red, palette.red_bg = '#d67869', '#6f2f2f'
+  -- palette.orange, palette.orange_bg = '#df885f', '#60452f'
+  -- palette.yellow, palette.yellow_bg = '#c09f6f', '#51512f'
+  -- palette.green, palette.green_bg = '#70bb70', '#2a533f'
+  -- palette.cyan, palette.cyan_bg = '#7ac0b9', '#354f6f'
+  -- palette.azure, palette.azure_bg = '#8fb8ea', '#3f4273'
+  -- palette.blue, palette.blue_bg = '#80a4e0', '#3f4273'
+  -- palette.purple, palette.purple_bg = '#cfa0e8', '#66395a'
+  -- palette.accent, palette.accent_bg = '#d67869', '#4a2034'
+  --
+  -- hues.apply_palette(palette)
 end)
 
 later(function() require('mini.statusline').setup({ use_icons = false }) end)
