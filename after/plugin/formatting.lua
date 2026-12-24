@@ -8,6 +8,15 @@ vim.api.nvim_create_autocmd('FileType', {
 
 local later = require('safely').later
 
+vim.g.autoformat = false
+
+local function toggle_autoformat()
+  vim.g.autoformat = not vim.g.autoformat
+  vim.notify('Autoformat ' .. (vim.g.autoformat and 'enabled' or 'disabled'))
+end
+
+vim.keymap.set('n', '<Leader>uf', toggle_autoformat, { desc = 'Toggle autoformat on save' })
+
 vim.o.autoindent = true
 vim.o.smartindent = true
 vim.o.colorcolumn = '+1'
@@ -51,7 +60,10 @@ later(function()
   local conform = require('conform')
 
   conform.setup({
-    format_on_save = function(bufnr) return { bufnr = bufnr, timeout_ms = 1000, lsp_format = 'fallback' } end,
+    format_on_save = function(bufnr)
+      if not vim.g.autoformat then return nil end
+      return { bufnr = bufnr, timeout_ms = 1000, lsp_format = 'fallback' }
+    end,
     notify_on_error = false,
     notify_no_formatters = false,
     formatters = {
