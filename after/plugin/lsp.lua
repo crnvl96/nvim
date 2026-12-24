@@ -1,5 +1,40 @@
 local later = require('safely').later
 
+-- Health checks: LSP servers required by specific language features.
+-- Kept close to the LSP config since each server is only needed for its
+-- respective language. Non-blocking: shows a notification, Neovim keeps running.
+local function check_lsp_server(name, message)
+  if vim.fn.executable(name) == 0 then
+    vim.schedule(function()
+      vim.notify(
+        '[healthcheck] ' .. name .. ' is not installed.\n'
+          .. '  ' .. message,
+        vim.log.levels.ERROR,
+        { title = 'Health check failed' }
+      )
+    end)
+  end
+end
+
+vim.api.nvim_create_autocmd('VimEnter', {
+  once = true,
+  callback = function()
+    check_lsp_server(
+      'gopls',
+      'Install gopls and restart Neovim. ' .. 'Required for Go LSP and formatting.'
+    )
+    check_lsp_server(
+      'tsc',
+      'Install tsc and restart Neovim. ' .. 'Required for TypeScript LSP.'
+    )
+    check_lsp_server(
+      'lua_ls',
+      'Install lua_ls and restart Neovim. ' .. 'Required for Lua LSP.'
+    )
+  end,
+  desc = 'Check LSP server dependencies (gopls, tsc, lua_ls)',
+})
+
 later(function()
   local diagnostics = "<Cmd>lua MiniExtra.pickers.diagnostic({ scope = 'all' })<CR>"
   local definitions = "<Cmd>lua MiniExtra.pickers.lsp({ scope = 'definition' })<CR>"
