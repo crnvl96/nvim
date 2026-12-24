@@ -131,6 +131,7 @@ later(function()
         if vim.api.nvim_buf_is_loaded(bufnr) then check_lsp_servers(bufnr) end
       end
     end
+    vim.api.nvim_exec_autocmds('User', { pattern = 'LspToggle' })
     vim.notify('LSP ' .. (vim.g.lsp_enabled and 'enabled' or 'disabled'))
   end
 
