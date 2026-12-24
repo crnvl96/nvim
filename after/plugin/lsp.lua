@@ -19,19 +19,51 @@ local function check_lsp_server(name, message)
   end
 end
 
-vim.api.nvim_create_autocmd('VimEnter', {
-  once = true,
-  callback = function()
-    check_lsp_server('gopls', 'Install gopls and restart Neovim. ' .. 'Required for Go LSP and formatting.')
-    check_lsp_server('tsc', 'Install tsc and restart Neovim. ' .. 'Required for TypeScript LSP.')
-    check_lsp_server(
-      'lua-language-server',
-      'Install lua-language-server and restart Neovim. ' .. 'Required for Lua LSP.'
-    )
+-- Lazily check servers whose installation is only relevant when their
+-- filetypes activate. Filetypes copied from nvim-lspconfig's lsp/*.lua.
+-- Each server is checked at most once per session.
+local lsp_health_checks = {
+  gopls = {
+    executable = 'gopls',
+    filetypes = { 'go', 'gomod', 'gowork', 'gotmpl' },
+    message = 'Install gopls and restart Neovim. ' .. 'Required for Go LSP and formatting.',
+  },
+  tsc = {
+    executable = 'tsc',
+    filetypes = { 'javascript', 'javascriptreact', 'typescript', 'typescriptreact' },
+    message = 'Install tsc and restart Neovim. ' .. 'Required for TypeScript LSP.',
+  },
+  lua_ls = {
+    executable = 'lua-language-server',
+    filetypes = { 'lua' },
+    message = 'Install lua-language-server and restart Neovim. ' .. 'Required for Lua LSP.',
+  },
+  rust_analyzer = {
+    executable = 'rust-analyzer',
+    filetypes = { 'rust' },
+    message = 'Install rust-analyzer and restart Neovim. ' .. 'Required for Rust LSP.',
+  },
+}
 
-    check_lsp_server('rust-analyzer', 'Install rust-analyzer and restart Neovim. ' .. 'Required for Rust LSP.')
-  end,
-  desc = 'Check LSP server dependencies (gopls, tsc, lua-language-server, rust-analyzer)',
+local lsp_health_checked = {}
+
+local function check_lsp_servers(bufnr)
+  if not vim.g.lsp_enabled then return end
+  bufnr = bufnr or 0
+  if not vim.api.nvim_buf_is_valid(bufnr) then return end
+  local ft = vim.bo[bufnr].filetype
+  for name, spec in pairs(lsp_health_checks) do
+    if not lsp_health_checked[name] and vim.tbl_contains(spec.filetypes, ft) then
+      lsp_health_checked[name] = true
+      check_lsp_server(spec.executable, spec.message)
+    end
+  end
+end
+
+vim.api.nvim_create_autocmd({ 'FileType', 'BufEnter' }, {
+  group = vim.api.nvim_create_augroup('LSPHealthChecks', { clear = true }),
+  callback = function(args) check_lsp_servers(args.buf) end,
+  desc = 'Check LSP server dependencies when matching filetypes activate',
 })
 
 later(function()
@@ -94,6 +126,11 @@ later(function()
       unset_lsp_keymaps()
     end
     vim.lsp.enable(servers, vim.g.lsp_enabled)
+    if vim.g.lsp_enabled then
+      for _, bufnr in ipairs(vim.api.nvim_list_bufs()) do
+        if vim.api.nvim_buf_is_loaded(bufnr) then check_lsp_servers(bufnr) end
+      end
+    end
     vim.notify('LSP ' .. (vim.g.lsp_enabled and 'enabled' or 'disabled'))
   end
 
