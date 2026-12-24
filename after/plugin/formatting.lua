@@ -1,12 +1,15 @@
+local safely = require('safely')
+local now, later = safely.now, safely.later
+
 -- Don't auto-wrap comments or add a comment leader after `o`. Done on FileType
 -- so filetype plugins can't turn them back on.
 vim.api.nvim_create_autocmd('FileType', {
   group = vim.api.nvim_create_augroup('FormatOptions', { clear = true }),
   desc = "Proper 'formatoptions'",
-  callback = function() vim.cmd('setlocal formatoptions-=c formatoptions-=o') end,
+  callback = function()
+    now(function() vim.cmd('setlocal formatoptions-=c formatoptions-=o') end)
+  end,
 })
-
-local later = require('safely').later
 
 vim.g.autoformat = false
 
@@ -15,7 +18,7 @@ local function toggle_autoformat()
   vim.notify('Autoformat ' .. (vim.g.autoformat and 'enabled' or 'disabled'))
 end
 
-vim.keymap.set('n', '<Leader>uf', toggle_autoformat, { desc = 'Toggle autoformat on save' })
+vim.keymap.set('n', '<Leader>uf', function() now(toggle_autoformat) end, { desc = 'Toggle autoformat on save' })
 
 vim.o.autoindent = true
 vim.o.smartindent = true

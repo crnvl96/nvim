@@ -1,4 +1,5 @@
-local later = require('safely').later
+local safely = require('safely')
+local now, later = safely.now, safely.later
 
 vim.g.lsp_enabled = false
 
@@ -62,7 +63,9 @@ end
 
 vim.api.nvim_create_autocmd({ 'FileType', 'BufEnter' }, {
   group = vim.api.nvim_create_augroup('LSPHealthChecks', { clear = true }),
-  callback = function(args) check_lsp_servers(args.buf) end,
+  callback = function(args)
+    now(function() check_lsp_servers(args.buf) end)
+  end,
   desc = 'Check LSP server dependencies when matching filetypes activate',
 })
 
@@ -135,7 +138,7 @@ later(function()
     vim.notify('LSP ' .. (vim.g.lsp_enabled and 'enabled' or 'disabled'))
   end
 
-  vim.keymap.set('n', '<Leader>ul', toggle_lsp, { desc = 'Toggle LSP' })
+  vim.keymap.set('n', '<Leader>ul', function() now(toggle_lsp) end, { desc = 'Toggle LSP' })
 
   if vim.g.lsp_enabled then
     set_lsp_keymaps()

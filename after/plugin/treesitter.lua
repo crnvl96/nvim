@@ -1,4 +1,5 @@
-local later = require('safely').later
+local safely = require('safely')
+local now, later = safely.now, safely.later
 
 later(function()
   local languages = {
@@ -40,7 +41,9 @@ later(function()
       )
       :flatten()
       :totable(),
-    callback = function(event) vim.treesitter.start(event.buf) end,
+    callback = function(event)
+      now(function() vim.treesitter.start(event.buf) end)
+    end,
     desc = 'Start tree-sitter',
   })
 end)

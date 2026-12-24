@@ -1,4 +1,5 @@
-local later = require('safely').later
+local safely = require('safely')
+local now, later = safely.now, safely.later
 
 -- ============================================================================
 -- Health checks (feature-specific dependencies)
@@ -83,7 +84,9 @@ later(function()
 
   vim.keymap.set('n', '<Leader>fg', '<Cmd>Pick grep<CR>', { desc = 'Grep' })
   vim.keymap.set('n', '<Leader>fs', function()
-    if check_executable('rg', rg_message) then MiniPick.builtin.grep_live() end
+    now(function()
+      if check_executable('rg', rg_message) then MiniPick.builtin.grep_live() end
+    end)
   end, { desc = 'Live grep' })
 end)
 

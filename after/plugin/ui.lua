@@ -1,12 +1,14 @@
+local safely = require('safely')
+local now, later = safely.now, safely.later
+
 local yank_group = vim.api.nvim_create_augroup('HighlightYank', { clear = true })
 vim.api.nvim_create_autocmd('TextYankPost', {
   group = yank_group,
   desc = 'Briefly highlight yanked text',
-  callback = function() vim.hl.hl_op({ higroup = 'Visual', timeout = 200 }) end,
+  callback = function()
+    now(function() vim.hl.hl_op({ higroup = 'Visual', timeout = 200 }) end)
+  end,
 })
-
-local safely = require('safely')
-local now, later = safely.now, safely.later
 
 vim.o.termguicolors = true
 vim.o.background = 'dark'
@@ -17,7 +19,7 @@ vim.o.signcolumn = 'yes'
 
 -- Make Neovim completely transparent using mini.colors.
 -- Requires your terminal emulator to support a transparent background.
-require('mini.colors').setup()
+now(function() require('mini.colors').setup() end)
 
 local function make_transparent()
   local scheme = MiniColors.get_colorscheme()
@@ -37,7 +39,7 @@ end
 -- Re-apply transparency whenever the colorscheme changes.
 vim.api.nvim_create_autocmd('ColorScheme', {
   group = vim.api.nvim_create_augroup('TransparentBg', { clear = true }),
-  callback = make_transparent,
+  callback = function() now(make_transparent) end,
 })
 
 now(function()
