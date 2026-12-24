@@ -25,36 +25,45 @@ vim.o.formatoptions = 'rqnl1j'
 -- by . or ), then at least one space.
 vim.o.formatlistpat = [[^\s*[0-9\-\+\*]\+[\.\)]*\s\+]]
 
--- Health checks: formatters required by specific language features.
--- Kept close to the conform.nvim config since each formatter is only needed
--- for its respective filetypes. Non-blocking: shows a notification, Neovim
--- keeps running.
-local function check_formatter(name, message)
-  if vim.fn.executable(name) == 0 then
-    vim.schedule(
-      function()
-        vim.notify(
-          '[healthcheck] ' .. name .. ' is not installed.\n' .. '  ' .. message,
-          vim.log.levels.ERROR,
-          { title = 'Health check failed' }
+-- Health checks: formatters required by specific filetypes. Checked lazily
+-- when autoformat actually runs on a matching buffer, at most once per session.
+local formatter_checks = {
+  stylua = {
+    executable = 'stylua',
+    filetypes = { 'lua' },
+    message = 'Install stylua and restart Neovim. ' .. 'Required for Lua formatting.',
+  },
+  oxfmt = {
+    executable = 'oxfmt',
+    filetypes = { 'json', 'jsonc', 'markdown' },
+    message = 'Install oxfmt and restart Neovim. ' .. 'Required for JSON/Markdown formatting.',
+  },
+}
+
+local formatter_checked = {}
+
+local function check_formatters(bufnr)
+  local ft = vim.bo[bufnr].filetype
+  local ok = true
+  for name, spec in pairs(formatter_checks) do
+    if not formatter_checked[name] and vim.tbl_contains(spec.filetypes, ft) then
+      formatter_checked[name] = true
+      if vim.fn.executable(spec.executable) == 0 then
+        ok = false
+        vim.schedule(
+          function()
+            vim.notify(
+              '[healthcheck] ' .. spec.executable .. ' is not installed.\n' .. '  ' .. spec.message,
+              vim.log.levels.ERROR,
+              { title = 'Health check failed' }
+            )
+          end
         )
       end
-    )
+    end
   end
+  return ok
 end
-
-vim.api.nvim_create_autocmd('VimEnter', {
-  once = true,
-  callback = function()
-    check_formatter('stylua', 'Install stylua and restart Neovim. ' .. 'Required for Lua formatting.')
-    check_formatter('oxfmt', 'Install oxfmt and restart Neovim. ' .. 'Required for JSON/Markdown formatting.')
-    check_formatter(
-      'prettier',
-      'Install prettier and restart Neovim. ' .. 'Configured as a formatter (currently unmapped).'
-    )
-  end,
-  desc = 'Check formatter dependencies (stylua, oxfmt, prettier)',
-})
 
 later(function()
   local conform = require('conform')
@@ -62,6 +71,7 @@ later(function()
   conform.setup({
     format_on_save = function(bufnr)
       if not vim.g.autoformat then return nil end
+      if not check_formatters(bufnr) then return nil end
       return { bufnr = bufnr, timeout_ms = 1000, lsp_format = 'fallback' }
     end,
     notify_on_error = false,
