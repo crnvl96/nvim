@@ -27,9 +27,9 @@ vim.api.nvim_create_autocmd('VimEnter', {
       'Install lua-language-server and restart Neovim. ' .. 'Required for Lua LSP.'
     )
 
-    check_lsp_server('rust_analyzer', 'Install rust_analyzer and restart Neovim. ' .. 'Required for Rust LSP.')
+    check_lsp_server('rust-analyzer', 'Install rust-analyzer and restart Neovim. ' .. 'Required for Rust LSP.')
   end,
-  desc = 'Check LSP server dependencies (gopls, tsc, lua-language-server, rust_analyzer)',
+  desc = 'Check LSP server dependencies (gopls, tsc, lua-language-server, rust-analyzer)',
 })
 
 later(function()
