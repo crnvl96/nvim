@@ -1,6 +1,6 @@
 -- Health check: external dependencies required by this config.
 -- git is mandatory because `vim.pack` clones plugins from GitHub.
--- fd is used by MiniPick for finding files.
+-- It is a pre-requisite for the entire config to work.
 
 local M = {}
 
@@ -25,22 +25,11 @@ local function check_git()
   )
 end
 
-local function check_fd()
-  check_executable(
-    'fd',
-    'Install fd and restart Neovim. '
-      .. 'MiniPick uses fd for the "Find files" picker.'
-  )
-end
-
 vim.api.nvim_create_autocmd('VimEnter', {
   once = true,
   group = vim.api.nvim_create_augroup('HealthCheck', { clear = true }),
-  callback = function()
-    check_git()
-    check_fd()
-  end,
-  desc = 'Check required external dependencies (git, fd)',
+  callback = check_git,
+  desc = 'Check required external dependencies (git)',
 })
 
 return M
