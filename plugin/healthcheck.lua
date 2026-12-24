@@ -1,51 +1,60 @@
 -- Health check: external dependencies required by this config.
--- git is mandatory because `vim.pack` clones plugins from GitHub.
--- It is a pre-requisite for the entire config to work.
+-- git, tree-sitter-cli, and a C compiler are mandatory: git is required by
+-- `vim.pack` to clone plugins, and the tree-sitter CLI plus a C compiler are
+-- required by nvim-treesitter to build parsers. Missing any is a hard stop at
+-- startup.
 
 local M = {}
 
-local function check_executable(name, message)
-  if vim.fn.executable(name) == 0 then
-    vim.schedule(
-      function()
-        vim.notify(
-          '[healthcheck] ' .. name .. ' is not installed.\n' .. '  ' .. message,
-          vim.log.levels.ERROR,
-          { title = 'Health check failed' }
-        )
-      end
+-- Hard stop: these are mandatory for the config to function. If any are
+-- missing, print install instructions and wait for a keypress before exiting.
+local function check_hard_requirements()
+  local missing = {}
+
+  if vim.fn.executable('git') == 0 then
+    table.insert(missing, 'git\n    Install git. Required by the plugin manager (vim.pack) and other features.')
+  end
+
+  if vim.fn.executable('tree-sitter') == 0 then
+    table.insert(
+      missing,
+      'tree-sitter-cli\n    Install tree-sitter-cli (provides the `tree-sitter` executable). '
+        .. 'Required by nvim-treesitter to build parsers.'
     )
   end
-end
 
-local function check_git()
-  check_executable('git', 'Install git and restart Neovim. ' .. 'The plugin manager (vim.pack) cannot work without it.')
-end
-
--- Check C compiler: any of gcc, clang, cc is sufficient.
--- Required to build tree-sitter parsers from source.
-local function check_c_compiler()
-  local compilers = { 'gcc', 'clang', 'cc' }
-  local found = false
-  for _, compiler in ipairs(compilers) do
+  local has_compiler = false
+  for _, compiler in ipairs({ 'gcc', 'clang', 'cc' }) do
     if vim.fn.executable(compiler) == 1 then
-      found = true
+      has_compiler = true
       break
     end
   end
-  if not found then
-    vim.schedule(
-      function()
-        vim.notify(
-          '[healthcheck] No C compiler found.\n'
-            .. '  Install one of: gcc, clang, cc. '
-            .. 'Required to build tree-sitter parsers.',
-          vim.log.levels.ERROR,
-          { title = 'Health check failed' }
-        )
-      end
+  if not has_compiler then
+    table.insert(
+      missing,
+      'C compiler\n    Install one of: gcc, clang, cc. Required to build tree-sitter parsers from source.'
     )
   end
+
+  if #missing == 0 then return end
+
+  local lines = { 'You must install the following before opening Neovim:' }
+  for _, item in ipairs(missing) do
+    table.insert(lines, '  - ' .. item)
+  end
+  table.insert(lines, '')
+  table.insert(lines, 'Press any key to exit.')
+  local message = table.concat(lines, '\n')
+
+  if #vim.api.nvim_list_uis() == 0 then
+    io.stderr:write(message .. '\n')
+    vim.cmd('cquit 1')
+  end
+
+  vim.api.nvim_echo({ { message, 'ErrorMsg' } }, true, {})
+  vim.fn.getchar()
+  vim.cmd('cquit 1')
 end
 
 -- Check clipboard provider based on platform and display server.
@@ -111,11 +120,10 @@ vim.api.nvim_create_autocmd('VimEnter', {
   once = true,
   group = vim.api.nvim_create_augroup('HealthCheck', { clear = true }),
   callback = function()
-    check_git()
-    check_c_compiler()
+    check_hard_requirements()
     check_clipboard_provider()
   end,
-  desc = 'Check required external dependencies (git, C compiler, clipboard)',
+  desc = 'Check external dependencies (hard stop: git, tree-sitter-cli, C compiler; warning: clipboard)',
 })
 
 return M
