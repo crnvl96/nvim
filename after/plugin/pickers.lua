@@ -3,57 +3,24 @@ local later = require('safely').later
 -- ============================================================================
 -- Health checks (feature-specific dependencies)
 -- ============================================================================
--- These are kept here because fd/rg are only used by specific MiniPick
--- features, not by the entire config (unlike git, which is a global
--- pre-requisite checked in after/plugin/healthcheck.lua).
+-- fd and rg are only needed by specific MiniPick features, so check them
+-- lazily when those pickers are actually invoked.
 
--- fd is required for the "Find files" feature.
-local function check_fd()
-  if vim.fn.executable('fd') == 0 then
-    vim.schedule(
-      function()
-        vim.notify(
-          '[healthcheck] fd is not installed.\n'
-            .. '  Install fd and restart Neovim. '
-            .. 'MiniPick uses fd for the "Find files" picker.',
-          vim.log.levels.ERROR,
-          { title = 'Health check failed' }
-        )
-      end
-    )
-  end
+local function check_executable(name, message)
+  if vim.fn.executable(name) ~= 0 then return true end
+  vim.notify(
+    '[healthcheck] ' .. name .. ' is not installed.\n' .. '  ' .. message,
+    vim.log.levels.ERROR,
+    { title = 'Health check failed' }
+  )
+  return false
 end
 
-vim.api.nvim_create_autocmd('VimEnter', {
-  once = true,
-  callback = check_fd,
-  desc = 'Check fd dependency for find feature',
-})
+local fd_message = 'Install fd and restart Neovim. ' .. 'MiniPick uses fd for the "Find files" picker.'
+local rg_message = 'Install ripgrep (rg) and restart Neovim. ' .. 'MiniPick uses rg for grep and live grep.'
 
 -- rg (ripgrep) is required for grep / live grep features.
 vim.env.RIPGREP_CONFIG_PATH = vim.fn.stdpath('config') .. '/ripgreprc'
-
-local function check_rg()
-  if vim.fn.executable('rg') == 0 then
-    vim.schedule(
-      function()
-        vim.notify(
-          '[healthcheck] rg is not installed.\n'
-            .. '  Install ripgrep (rg) and restart Neovim. '
-            .. 'MiniPick uses rg for grep and live grep.',
-          vim.log.levels.ERROR,
-          { title = 'Health check failed' }
-        )
-      end
-    )
-  end
-end
-
-vim.api.nvim_create_autocmd('VimEnter', {
-  once = true,
-  callback = check_rg,
-  desc = 'Check rg dependency for grep feature',
-})
 
 -- ============================================================================
 -- MiniPick setup
@@ -69,6 +36,7 @@ end)
 -- ============================================================================
 later(function()
   MiniPick.registry.files = function()
+    if not check_executable('fd', fd_message) then return end
     return MiniPick.builtin.cli({
       command = { 'fd', '--type=f', '--hidden', '--exclude=.git', '--color=never' },
     }, {
@@ -88,6 +56,7 @@ end)
 -- regex/plain) like `grep_live`.
 later(function()
   MiniPick.registry.grep = function(local_opts)
+    if not check_executable('rg', rg_message) then return end
     local_opts = vim.tbl_extend('force', { globs = {}, method = 'regex' }, local_opts or {})
     local_opts.pattern = local_opts.pattern or vim.fn.input('Grep pattern: ')
     if local_opts.pattern == '' then return end
@@ -113,7 +82,9 @@ later(function()
   end
 
   vim.keymap.set('n', '<Leader>fg', '<Cmd>Pick grep<CR>', { desc = 'Grep' })
-  vim.keymap.set('n', '<Leader>fs', '<Cmd>lua MiniPick.builtin.grep_live()<CR>', { desc = 'Live grep' })
+  vim.keymap.set('n', '<Leader>fs', function()
+    if check_executable('rg', rg_message) then MiniPick.builtin.grep_live() end
+  end, { desc = 'Live grep' })
 end)
 
 -- ============================================================================
