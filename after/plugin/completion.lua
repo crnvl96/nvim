@@ -1,6 +1,3 @@
-local safely = require('safely')
-local now, later = safely.now, safely.later
-
 vim.o.completeopt = 'menuone,noselect,fuzzy,nosort'
 -- Command-line completion: fuzzy popup menu that opens as you type, without
 -- inserting anything until an item is picked. Buffers sort by last use.
@@ -29,28 +26,20 @@ vim.api.nvim_create_autocmd('CmdlineChanged', {
   group = vim.api.nvim_create_augroup('CmdlineAutocomplete', { clear = true }),
   pattern = { ':', '/', '?' },
   desc = 'Autocomplete the command line',
-  callback = function()
-    now(function() vim.fn.wildtrigger() end)
-  end,
+  callback = function() vim.fn.wildtrigger() end,
 })
 
-later(function()
-  local completion = require('mini.completion')
-  completion.setup({
-    lsp_completion = { source_func = 'omnifunc', auto_setup = false },
-  })
+local completion = require('mini.completion')
+completion.setup({
+  lsp_completion = { source_func = 'omnifunc', auto_setup = false },
+})
 
-  vim.lsp.config('*', { capabilities = completion.get_lsp_capabilities() })
-  vim.api.nvim_create_autocmd('LspAttach', {
-    callback = function(event)
-      now(function() vim.bo[event.buf].omnifunc = 'v:lua.MiniCompletion.completefunc_lsp' end)
-    end,
-    desc = 'Use mini.completion for LSP completion',
-  })
-end)
+vim.lsp.config('*', { capabilities = completion.get_lsp_capabilities() })
+vim.api.nvim_create_autocmd('LspAttach', {
+  callback = function(event) vim.bo[event.buf].omnifunc = 'v:lua.MiniCompletion.completefunc_lsp' end,
+  desc = 'Use mini.completion for LSP completion',
+})
 
-later(function()
-  require('mini.keymap').map_multistep({ 'i', 's' }, '<Tab>', { 'pmenu_next' })
-  require('mini.keymap').map_multistep({ 'i', 's' }, '<S-Tab>', { 'pmenu_prev' })
-  require('mini.keymap').map_multistep('i', '<CR>', { 'pmenu_accept' })
-end)
+require('mini.keymap').map_multistep({ 'i', 's' }, '<Tab>', { 'pmenu_next' })
+require('mini.keymap').map_multistep({ 'i', 's' }, '<S-Tab>', { 'pmenu_prev' })
+require('mini.keymap').map_multistep('i', '<CR>', { 'pmenu_accept' })
