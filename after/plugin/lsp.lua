@@ -18,27 +18,24 @@ local function check_lsp_server(name, message)
 end
 
 -- Lazily check servers whose installation is only relevant when their
--- filetypes activate. Filetypes copied from nvim-lspconfig's lsp/*.lua.
--- Each server is checked at most once per session.
+-- filetypes activate. Filetypes are read from the resolved nvim-lspconfig
+-- configs; executables stay explicit because some configs (e.g. tsc) define
+-- `cmd` as a function. Each server is checked at most once per session.
 local lsp_health_checks = {
   gopls = {
     executable = 'gopls',
-    filetypes = { 'go', 'gomod', 'gowork', 'gotmpl' },
     message = 'Install gopls and restart Neovim. ' .. 'Required for Go LSP and formatting.',
   },
   tsc = {
     executable = 'tsc',
-    filetypes = { 'javascript', 'javascriptreact', 'typescript', 'typescriptreact' },
     message = 'Install tsc and restart Neovim. ' .. 'Required for TypeScript LSP.',
   },
   lua_ls = {
     executable = 'lua-language-server',
-    filetypes = { 'lua' },
     message = 'Install lua-language-server and restart Neovim. ' .. 'Required for Lua LSP.',
   },
   rust_analyzer = {
     executable = 'rust-analyzer',
-    filetypes = { 'rust' },
     message = 'Install rust-analyzer and restart Neovim. ' .. 'Required for Rust LSP.',
   },
 }
@@ -51,9 +48,16 @@ local function check_lsp_servers(bufnr)
   if not vim.api.nvim_buf_is_valid(bufnr) then return end
   local ft = vim.bo[bufnr].filetype
   for name, spec in pairs(lsp_health_checks) do
-    if not lsp_health_checked[name] and vim.tbl_contains(spec.filetypes, ft) then
-      lsp_health_checked[name] = true
-      check_lsp_server(spec.executable, spec.message)
+    if not lsp_health_checked[name] then
+      local config = vim.lsp.config[name]
+      if config then
+        local filetypes = config.filetypes
+        -- A nil `filetypes` means the config attaches to all filetypes.
+        if filetypes == nil or vim.tbl_contains(filetypes, ft) then
+          lsp_health_checked[name] = true
+          check_lsp_server(spec.executable, spec.message)
+        end
+      end
     end
   end
 end
