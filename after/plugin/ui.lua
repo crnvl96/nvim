@@ -41,3 +41,4 @@ vim.cmd.colorscheme('miniwinter')
 make_transparent()
 
 require('notify').setup()
+require('statusline').setup()

@@ -27,7 +27,7 @@ local installing = {}
 local function start_treesitter(bufnr, language)
   if not vim.api.nvim_buf_is_valid(bufnr) or not vim.api.nvim_buf_is_loaded(bufnr) then return end
   if vim.treesitter.language.get_lang(vim.bo[bufnr].filetype) ~= language then return end
-  pcall(vim.treesitter.start, bufnr, language)
+  if pcall(vim.treesitter.start, bufnr, language) then vim.schedule(function() pcall(vim.cmd, 'redrawstatus') end) end
 end
 
 local function install_parser(language)
