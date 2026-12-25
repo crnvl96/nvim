@@ -1,14 +1,9 @@
-local safely = require('safely')
-local now, later = safely.now, safely.later
-
 -- Don't auto-wrap comments or add a comment leader after `o`. Done on FileType
 -- so filetype plugins can't turn them back on.
 vim.api.nvim_create_autocmd('FileType', {
   group = vim.api.nvim_create_augroup('FormatOptions', { clear = true }),
   desc = "Proper 'formatoptions'",
-  callback = function()
-    now(function() vim.cmd('setlocal formatoptions-=c formatoptions-=o') end)
-  end,
+  callback = function() vim.cmd('setlocal formatoptions-=c formatoptions-=o') end,
 })
 
 vim.g.autoformat = false
@@ -18,7 +13,7 @@ local function toggle_autoformat()
   vim.notify('Autoformat ' .. (vim.g.autoformat and 'enabled' or 'disabled'))
 end
 
-vim.keymap.set('n', '<Leader>uf', function() now(toggle_autoformat) end, { desc = 'Toggle autoformat on save' })
+vim.keymap.set('n', '<Leader>uf', function() toggle_autoformat() end, { desc = 'Toggle autoformat on save' })
 
 vim.o.autoindent = true
 vim.o.smartindent = true
@@ -68,28 +63,26 @@ local function check_formatters(bufnr)
   return ok
 end
 
-later(function()
-  local conform = require('conform')
+local conform = require('conform')
 
-  conform.setup({
-    format_on_save = function(bufnr)
-      if not vim.g.autoformat then return nil end
-      if not check_formatters(bufnr) then return nil end
-      return { bufnr = bufnr, timeout_ms = 1000, lsp_format = 'fallback' }
-    end,
-    notify_on_error = false,
-    notify_no_formatters = false,
-    formatters = {
-      prettier = { require_cwd = true },
-      oxfmt = { require_cwd = true },
-    },
-    formatters_by_ft = {
-      ['_'] = { 'trim_whitespace', 'trim_newlines' },
-      go = { name = 'gopls', lsp_format = 'prefer' },
-      json = { 'oxfmt' },
-      jsonc = { 'oxfmt' },
-      markdown = { 'oxfmt' },
-      lua = { 'stylua' },
-    },
-  })
-end)
+conform.setup({
+  format_on_save = function(bufnr)
+    if not vim.g.autoformat then return nil end
+    if not check_formatters(bufnr) then return nil end
+    return { bufnr = bufnr, timeout_ms = 1000, lsp_format = 'fallback' }
+  end,
+  notify_on_error = false,
+  notify_no_formatters = false,
+  formatters = {
+    prettier = { require_cwd = true },
+    oxfmt = { require_cwd = true },
+  },
+  formatters_by_ft = {
+    ['_'] = { 'trim_whitespace', 'trim_newlines' },
+    go = { name = 'gopls', lsp_format = 'prefer' },
+    json = { 'oxfmt' },
+    jsonc = { 'oxfmt' },
+    markdown = { 'oxfmt' },
+    lua = { 'stylua' },
+  },
+})
