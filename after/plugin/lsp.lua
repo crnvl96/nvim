@@ -119,6 +119,12 @@ local servers = {
   'rust_analyzer',
 }
 
+local function clear_lsp_diagnostics()
+  for name, ns_id in pairs(vim.api.nvim_get_namespaces()) do
+    if name:match('^nvim%.lsp%.') then vim.diagnostic.reset(ns_id) end
+  end
+end
+
 local function toggle_lsp()
   vim.g.lsp_enabled = not vim.g.lsp_enabled
   if vim.g.lsp_enabled then
@@ -131,6 +137,8 @@ local function toggle_lsp()
     for _, bufnr in ipairs(vim.api.nvim_list_bufs()) do
       if vim.api.nvim_buf_is_loaded(bufnr) then check_lsp_servers(bufnr) end
     end
+  else
+    clear_lsp_diagnostics()
   end
   vim.api.nvim_exec_autocmds('User', { pattern = 'LspToggle' })
   vim.notify('LSP ' .. (vim.g.lsp_enabled and 'enabled' or 'disabled'))
