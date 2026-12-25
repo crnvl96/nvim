@@ -17,22 +17,53 @@ local languages = {
   'zsh',
 }
 
-local installed = {}
-
-for _, path in ipairs(vim.api.nvim_get_runtime_file('parser/*', true)) do
-  installed[vim.fn.fnamemodify(path, ':t:r')] = true
+local language_set = {}
+for _, language in ipairs(languages) do
+  language_set[language] = true
 end
 
-local missing = vim.tbl_filter(function(language) return not installed[language] end, languages)
-if #missing > 0 then require('nvim-treesitter').install(missing) end
+local installing = {}
 
-local filetypes = {}
-for _, language in ipairs(languages) do
-  vim.list_extend(filetypes, vim.treesitter.language.get_filetypes(language))
+local function start_treesitter(bufnr, language)
+  if not vim.api.nvim_buf_is_valid(bufnr) or not vim.api.nvim_buf_is_loaded(bufnr) then return end
+  if vim.treesitter.language.get_lang(vim.bo[bufnr].filetype) ~= language then return end
+  pcall(vim.treesitter.start, bufnr, language)
+end
+
+local function install_parser(language)
+  if installing[language] then return end
+  installing[language] = true
+
+  local ok, task = pcall(require('nvim-treesitter').install, language)
+  if not ok or type(task) ~= 'table' or not task.await then
+    installing[language] = nil
+    return
+  end
+
+  task:await(function(err, success)
+    installing[language] = nil
+    if err or not success then return end
+    vim.schedule(function()
+      for _, bufnr in ipairs(vim.api.nvim_list_bufs()) do
+        start_treesitter(bufnr, language)
+      end
+    end)
+  end)
 end
 
 vim.api.nvim_create_autocmd('FileType', {
-  pattern = filetypes,
-  callback = function(event) vim.treesitter.start(event.buf) end,
+  callback = function(event)
+    local bufnr = event.buf
+    if not vim.api.nvim_buf_is_valid(bufnr) then return end
+    local filetype = vim.bo[bufnr].filetype
+    if filetype == '' then return end
+    local language = vim.treesitter.language.get_lang(filetype)
+    if not language or not language_set[language] then return end
+    if vim.treesitter.language.add(language) then
+      start_treesitter(bufnr, language)
+    else
+      install_parser(language)
+    end
+  end,
   desc = 'Start tree-sitter',
 })
