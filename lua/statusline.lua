@@ -82,6 +82,8 @@ function M.render()
 end
 
 function M.setup()
+  vim.o.showcmd = false
+
   local group = vim.api.nvim_create_augroup('ConfigStatusline', { clear = true })
 
   local redraw_status = vim.schedule_wrap(function() pcall(vim.cmd, 'redrawstatus') end)
