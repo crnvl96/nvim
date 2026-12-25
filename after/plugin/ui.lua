@@ -39,6 +39,3 @@ vim.api.nvim_create_autocmd('ColorScheme', {
 
 vim.cmd.colorscheme('miniwinter')
 make_transparent()
-
-require('mini.statusline').setup({ use_icons = false })
-require('mini.statuscolumn').setup()
