@@ -10,7 +10,9 @@ local M = {}
 
 -- Hard stop: these are mandatory for the config to function. If any are
 -- missing, print install instructions and wait for a keypress before exiting.
+---@return nil
 local function check_hard_requirements()
+  ---@type string[]
   local missing = {}
 
   if vim.fn.executable('git') == 0 then
@@ -41,6 +43,7 @@ local function check_hard_requirements()
 
   if #missing == 0 then return end
 
+  ---@type string[]
   local lines = { 'You must install the following before opening Neovim:' }
   for _, item in ipairs(missing) do
     table.insert(lines, '  - ' .. item)
@@ -61,6 +64,7 @@ end
 
 -- Check clipboard provider based on platform and display server.
 -- macOS uses pbcopy/pbpaste internally; Linux needs xclip/xsel (X11) or wl-copy (Wayland).
+---@return nil
 local function check_clipboard_provider()
   local sysname = vim.loop.os_uname().sysname
 
