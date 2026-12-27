@@ -1,6 +1,7 @@
 vim.g.lsp_enabled = false
 
 local healthcheck = require('healthcheck')
+local util = require('util')
 
 -- Lazily check servers whose installation is only relevant when their
 -- filetypes activate. Filetypes are read from the resolved nvim-lspconfig
@@ -111,7 +112,7 @@ local function clear_lsp_diagnostics()
 end
 
 local function toggle_lsp()
-  vim.g.lsp_enabled = not vim.g.lsp_enabled
+  util.toggle_global('lsp_enabled', 'LSP')
   if vim.g.lsp_enabled then
     set_lsp_keymaps()
   else
@@ -126,7 +127,6 @@ local function toggle_lsp()
     clear_lsp_diagnostics()
   end
   vim.api.nvim_exec_autocmds('User', { pattern = 'LspToggle' })
-  vim.notify('LSP ' .. (vim.g.lsp_enabled and 'enabled' or 'disabled'))
 end
 
 vim.keymap.set('n', '<Leader>ul', function() toggle_lsp() end, { desc = 'Toggle LSP' })

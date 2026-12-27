@@ -8,12 +8,11 @@ vim.api.nvim_create_autocmd('FileType', {
 
 vim.g.autoformat = false
 
-local function toggle_autoformat()
-  vim.g.autoformat = not vim.g.autoformat
-  vim.notify('Autoformat ' .. (vim.g.autoformat and 'enabled' or 'disabled'))
-end
+local util = require('util')
 
-vim.keymap.set('n', '<Leader>uf', function() toggle_autoformat() end, { desc = 'Toggle autoformat on save' })
+vim.keymap.set('n', '<Leader>uf', function() util.toggle_global('autoformat', 'Autoformat') end, {
+  desc = 'Toggle autoformat on save',
+})
 
 vim.o.autoindent = true
 vim.o.smartindent = true
