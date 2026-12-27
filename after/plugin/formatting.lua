@@ -40,24 +40,15 @@ local formatter_checks = {
 
 local formatter_checked = {}
 
+local healthcheck = require('healthcheck')
+
 local function check_formatters(bufnr)
   local ft = vim.bo[bufnr].filetype
   local ok = true
   for name, spec in pairs(formatter_checks) do
     if not formatter_checked[name] and vim.tbl_contains(spec.filetypes, ft) then
       formatter_checked[name] = true
-      if vim.fn.executable(spec.executable) == 0 then
-        ok = false
-        vim.schedule(
-          function()
-            vim.notify(
-              '[healthcheck] ' .. spec.executable .. ' is not installed.\n' .. '  ' .. spec.message,
-              vim.log.levels.ERROR,
-              { title = 'Health check failed' }
-            )
-          end
-        )
-      end
+      if not healthcheck.check_executable(spec.executable, spec.message) then ok = false end
     end
   end
   return ok

@@ -1,21 +1,6 @@
 vim.g.lsp_enabled = false
 
--- Health checks: LSP servers required by specific language features.
--- Kept close to the LSP config since each server is only needed for its
--- respective language. Non-blocking: shows a notification, Neovim keeps running.
-local function check_lsp_server(name, message)
-  if vim.fn.executable(name) == 0 then
-    vim.schedule(
-      function()
-        vim.notify(
-          '[healthcheck] ' .. name .. ' is not installed.\n' .. '  ' .. message,
-          vim.log.levels.ERROR,
-          { title = 'Health check failed' }
-        )
-      end
-    )
-  end
-end
+local healthcheck = require('healthcheck')
 
 -- Lazily check servers whose installation is only relevant when their
 -- filetypes activate. Filetypes are read from the resolved nvim-lspconfig
@@ -55,7 +40,7 @@ local function check_lsp_servers(bufnr)
         -- A nil `filetypes` means the config attaches to all filetypes.
         if filetypes == nil or vim.tbl_contains(filetypes, ft) then
           lsp_health_checked[name] = true
-          check_lsp_server(spec.executable, spec.message)
+          healthcheck.check_executable(spec.executable, spec.message)
         end
       end
     end

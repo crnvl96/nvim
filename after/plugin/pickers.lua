@@ -4,15 +4,7 @@
 -- fd and rg are only needed by specific MiniPick features, so check them
 -- lazily when those pickers are actually invoked.
 
-local function check_executable(name, message)
-  if vim.fn.executable(name) ~= 0 then return true end
-  vim.notify(
-    '[healthcheck] ' .. name .. ' is not installed.\n' .. '  ' .. message,
-    vim.log.levels.ERROR,
-    { title = 'Health check failed' }
-  )
-  return false
-end
+local healthcheck = require('healthcheck')
 
 local fd_message = 'Install fd and restart Neovim. ' .. 'MiniPick uses fd for the "Find files" picker.'
 local rg_message = 'Install ripgrep (rg) and restart Neovim. ' .. 'MiniPick uses rg for grep and live grep.'
@@ -31,7 +23,7 @@ pick.setup({ source = { show = pick.default_show } })
 -- Find files (fd)
 -- ============================================================================
 MiniPick.registry.files = function()
-  if not check_executable('fd', fd_message) then return end
+  if not healthcheck.check_executable('fd', fd_message) then return end
   return MiniPick.builtin.cli({
     command = { 'fd', '--type=f', '--hidden', '--exclude=.git', '--color=never' },
   }, {
@@ -49,7 +41,7 @@ vim.keymap.set('n', '<Leader>ff', '<Cmd>Pick files<CR>', { desc = 'Find files' }
 -- Builtin `grep` plus `<C-o>` (add glob, empty clears) and `<C-e>` (switch
 -- regex/plain) like `grep_live`.
 MiniPick.registry.grep = function(local_opts)
-  if not check_executable('rg', rg_message) then return end
+  if not healthcheck.check_executable('rg', rg_message) then return end
   local_opts = vim.tbl_extend('force', { globs = {}, method = 'regex' }, local_opts or {})
   local_opts.pattern = local_opts.pattern or vim.fn.input('Grep pattern: ')
   if local_opts.pattern == '' then return end
@@ -76,7 +68,7 @@ end
 
 vim.keymap.set('n', '<Leader>fg', '<Cmd>Pick grep<CR>', { desc = 'Grep' })
 vim.keymap.set('n', '<Leader>fs', function()
-  if check_executable('rg', rg_message) then MiniPick.builtin.grep_live() end
+  if healthcheck.check_executable('rg', rg_message) then MiniPick.builtin.grep_live() end
 end, { desc = 'Live grep' })
 
 -- ============================================================================
