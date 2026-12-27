@@ -7,4 +7,9 @@ function M.toggle_global(name, label)
   return vim.g[name]
 end
 
+-- Schedule a statusline redraw, ignoring errors if Neovim is shutting down.
+function M.redraw_statusline()
+  vim.schedule(function() pcall(vim.cmd, 'redrawstatus') end)
+end
+
 return M

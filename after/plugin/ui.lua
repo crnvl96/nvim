@@ -1,3 +1,5 @@
+local util = require('util')
+
 local yank_group = vim.api.nvim_create_augroup('HighlightYank', { clear = true })
 vim.api.nvim_create_autocmd('TextYankPost', {
   group = yank_group,
@@ -106,7 +108,7 @@ MiniStatusline.setup({
 vim.api.nvim_create_autocmd('User', {
   group = vim.api.nvim_create_augroup('LSPStatusline', { clear = true }),
   pattern = 'LspToggle',
-  callback = vim.schedule_wrap(function() pcall(vim.cmd, 'redrawstatus') end),
+  callback = util.redraw_statusline,
   desc = 'Refresh statusline on LSP toggle',
 })
 
