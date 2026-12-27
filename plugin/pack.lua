@@ -1,5 +1,7 @@
 vim.api.nvim_create_autocmd('PackChanged', {
+  ---@param event vim.api.keyset.create_autocmd.callback_args
   callback = function(event)
+    ---@type vim.event.packchanged.data
     local data = event.data
 
     if data.spec.name == 'nvim-treesitter' and vim.tbl_contains({ 'install', 'update' }, data.kind) then
