@@ -6,6 +6,8 @@ local config = {
   build_agent = 'build',
   plan_agent = 'plan',
   max_completion_items = 12,
+  max_status_lines = 3,
+  status_refresh_ms = 250,
 }
 
 --- Collect project files once per prompt session (rg -> fd -> glob fallback).
@@ -74,6 +76,107 @@ end
 local function strip_fences(text)
   local stripped = text:match('^%s*```[%w_%-]*\n(.-)\n```%s*$')
   return stripped or text
+end
+
+local spinner_frames = { '⠋', '⠙', '⠹', '⠸', '⠼', '⠴', '⠦', '⠧', '⠇', '⠏' }
+
+local function sanitize_status_line(line)
+  line = line:gsub('\r', '')
+  line = line:gsub('\27%[[%d;?]*[ -/]*[@-~]', '')
+  line = line:gsub('\t', '  ')
+  line = line:gsub('%c', ' ')
+  line = line:gsub('%s+$', '')
+  if #line > 120 then line = vim.fn.strcharpart(line, 0, 117) .. '...' end
+  return line
+end
+
+--- Attach or replace virt_lines on an existing extmark (same id updates in place).
+local function set_virtual_lines(bufnr, mark_id, lines, above)
+  if not vim.api.nvim_buf_is_valid(bufnr) then return end
+  local pos = vim.api.nvim_buf_get_extmark_by_id(bufnr, ns, mark_id, {})
+  if #pos == 0 then return end
+
+  local virt_lines = {}
+  for _, line in ipairs(lines) do
+    virt_lines[#virt_lines + 1] = { { line, 'Comment' } }
+  end
+
+  vim.api.nvim_buf_set_extmark(bufnr, ns, pos[1], pos[2], {
+    id = mark_id,
+    virt_lines = virt_lines,
+    virt_lines_above = above or false,
+  })
+end
+
+--- Spinner + rolling stdout preview rendered above/below a visual selection.
+local function create_visual_status(bufnr, top_mark, bottom_mark, title)
+  local complete_lines = {}
+  local partial = ''
+  local frame = 1
+  local running = false
+
+  local function render()
+    if not running then return end
+    if not vim.api.nvim_buf_is_valid(bufnr) then
+      running = false
+      return
+    end
+
+    local partial_display = sanitize_status_line(partial)
+    local has_partial = partial_display ~= ''
+    local max_output = math.max(0, config.max_status_lines - 1)
+    local max_complete = has_partial and math.max(0, max_output - 1) or max_output
+    local start = math.max(1, #complete_lines - max_complete + 1)
+
+    local spinner = spinner_frames[frame]
+    local top_lines = { spinner .. ' ' .. title }
+    for i = start, #complete_lines do
+      top_lines[#top_lines + 1] = '  ' .. complete_lines[i]
+    end
+    if has_partial and max_output > 0 then top_lines[#top_lines + 1] = '  ' .. partial_display end
+
+    set_virtual_lines(bufnr, top_mark, top_lines, true)
+    set_virtual_lines(bufnr, bottom_mark, { spinner .. ' ' .. title }, false)
+  end
+
+  local function tick()
+    if not running then return end
+    frame = frame % #spinner_frames + 1
+    render()
+    vim.defer_fn(tick, config.status_refresh_ms)
+  end
+
+  local status = {}
+
+  function status:start()
+    if running then return end
+    running = true
+    render()
+    vim.defer_fn(tick, config.status_refresh_ms)
+  end
+
+  function status:stop() running = false end
+
+  function status:feed(data)
+    if not data or data == '' then return end
+    partial = partial .. data
+    while true do
+      local nl = partial:find('\n', 1, true)
+      if not nl then break end
+      local line = sanitize_status_line(partial:sub(1, nl - 1))
+      partial = partial:sub(nl + 1)
+      if line ~= '' then
+        complete_lines[#complete_lines + 1] = line
+        local keep = math.max(1, config.max_status_lines - 1)
+        while #complete_lines > keep do
+          table.remove(complete_lines, 1)
+        end
+      end
+    end
+    if #partial > 200 then partial = partial:sub(-200) end
+  end
+
+  return status
 end
 
 --- Floating multi-line prompt with <CR> submit, <C-j> newline, and @file fuzzy popup.
@@ -239,7 +342,12 @@ local function open_prompt(title, on_submit, on_cancel)
   vim.cmd('startinsert')
 end
 
-local function run_opencode(agent, prompt, attached_files, on_done)
+--- Run `opencode run` asynchronously. `handlers` is either `on_done(stdout)` or a
+--- table supporting `on_done(stdout)`, `on_error(err)`, `on_output(chunk)` and `on_finish()`.
+local function run_opencode(agent, prompt, attached_files, handlers)
+  if type(handlers) == 'function' then handlers = { on_done = handlers } end
+  handlers = handlers or {}
+
   local cmd = { 'opencode', 'run', '--agent', agent, '-m', config.model }
   for _, f in ipairs(attached_files) do
     vim.list_extend(cmd, { '--file', f })
@@ -248,26 +356,73 @@ local function run_opencode(agent, prompt, attached_files, on_done)
 
   vim.notify('opencode (' .. agent .. '): running...', vim.log.levels.INFO)
 
+  local stdout_chunks = {}
+  local finished = false
+  local cancelled = false
+
+  local function finish()
+    if finished then return end
+    finished = true
+    if handlers.on_finish then
+      local finish_ok, finish_err = pcall(handlers.on_finish)
+      if not finish_ok then vim.notify('opencode cleanup error: ' .. tostring(finish_err), vim.log.levels.ERROR) end
+    end
+  end
+
   local proc
-  proc = vim.system(cmd, { text = true }, function(res)
-    vim.schedule(function()
+  proc = vim.system(
+    cmd,
+    {
+      text = true,
+      stdout = vim.schedule_wrap(function(err, data)
+        if err or not data or data == '' then return end
+        stdout_chunks[#stdout_chunks + 1] = data
+        if handlers.on_output then handlers.on_output(data) end
+      end),
+    },
+    vim.schedule_wrap(function(res)
       active_procs[proc] = nil
-      if res.code ~= 0 then
-        local err = (res.stderr and res.stderr ~= '') and res.stderr or ('exit code ' .. res.code)
-        vim.notify('opencode error: ' .. err, vim.log.levels.ERROR)
+
+      if cancelled then
+        finish()
         return
       end
-      on_done(res.stdout or '')
-    end)
-  end)
 
-  active_procs[proc] = true
+      local ok, callback_err = pcall(function()
+        if res.code ~= 0 or (res.signal and res.signal ~= 0) then
+          local err = res.stderr and res.stderr ~= '' and res.stderr
+            or (res.signal and res.signal ~= 0 and ('signal ' .. res.signal) or ('exit code ' .. tostring(res.code)))
+          vim.notify('opencode error: ' .. err, vim.log.levels.ERROR)
+          if handlers.on_error then handlers.on_error(err) end
+          return
+        end
+        if handlers.on_done then handlers.on_done(table.concat(stdout_chunks)) end
+      end)
+
+      finish()
+
+      if not ok then vim.notify('opencode callback error: ' .. tostring(callback_err), vim.log.levels.ERROR) end
+    end)
+  )
+
+  active_procs[proc] = {
+    cancel = function()
+      cancelled = true
+      finish()
+    end,
+  }
 end
 
 local function stop_all()
-  for proc, _ in pairs(active_procs) do
-    pcall(function() proc:kill(9) end)
+  local procs = {}
+  for proc in pairs(active_procs) do
+    procs[#procs + 1] = proc
+  end
+  for _, proc in ipairs(procs) do
+    local req = active_procs[proc]
     active_procs[proc] = nil
+    if req and req.cancel then req.cancel() end
+    pcall(function() proc:kill(9) end)
   end
   vim.notify('opencode: stopped all active requests', vim.log.levels.WARN)
 end
@@ -311,20 +466,39 @@ local function visual()
       'Selected code:\n' .. table.concat(selected, '\n'),
     }, '\n\n')
 
-    run_opencode(config.build_agent, full_prompt, files, function(stdout)
-      local s = vim.api.nvim_buf_get_extmark_by_id(bufnr, ns, start_mark, {})
-      local e = vim.api.nvim_buf_get_extmark_by_id(bufnr, ns, end_mark, {})
+    local status = create_visual_status(bufnr, start_mark, end_mark, 'Implementing')
+    status:start()
+
+    local ok, run_err = pcall(run_opencode, config.build_agent, full_prompt, files, {
+      on_output = function(data) status:feed(data) end,
+      on_done = function(stdout)
+        if not vim.api.nvim_buf_is_valid(bufnr) then
+          vim.notify('opencode: target buffer no longer valid', vim.log.levels.ERROR)
+          return
+        end
+        local s = vim.api.nvim_buf_get_extmark_by_id(bufnr, ns, start_mark, {})
+        local e = vim.api.nvim_buf_get_extmark_by_id(bufnr, ns, end_mark, {})
+        clear_marks()
+
+        if #s == 0 or #e == 0 then
+          vim.notify('opencode: target buffer or marks no longer valid', vim.log.levels.ERROR)
+          return
+        end
+
+        local replacement = vim.split(strip_fences(stdout):gsub('\n$', ''), '\n', { plain = true })
+        vim.api.nvim_buf_set_lines(bufnr, s[1], e[1] + 1, false, replacement)
+        vim.notify('opencode: visual edit applied', vim.log.levels.INFO)
+      end,
+      on_finish = function()
+        status:stop()
+        clear_marks()
+      end,
+    })
+    if not ok then
+      status:stop()
       clear_marks()
-
-      if #s == 0 or #e == 0 then
-        vim.notify('opencode: target buffer or marks no longer valid', vim.log.levels.ERROR)
-        return
-      end
-
-      local replacement = vim.split(strip_fences(stdout):gsub('\n$', ''), '\n', { plain = true })
-      vim.api.nvim_buf_set_lines(bufnr, s[1], e[1] + 1, false, replacement)
-      vim.notify('opencode: visual edit applied', vim.log.levels.INFO)
-    end)
+      vim.notify('opencode error: ' .. tostring(run_err), vim.log.levels.ERROR)
+    end
   end, clear_marks)
 end
 
