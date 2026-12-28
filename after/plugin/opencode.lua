@@ -2,11 +2,13 @@ local util = require('util')
 
 local ns = vim.api.nvim_create_namespace('opencode')
 local active_procs = {}
+local active_visual_ranges = {}
 
 local config = {
   model = 'opencode-go/deepseek-v4.1-flash',
   build_agent = 'build',
   plan_agent = 'plan',
+  visual_agent = 'plan',
   max_completion_items = 12,
   max_status_lines = 3,
   status_refresh_ms = 80,
@@ -469,6 +471,32 @@ local function stop_all()
   notify('opencode: stopped all active requests', vim.log.levels.WARN)
 end
 
+--- True if [start_row, end_row] overlaps an active visual edit on bufnr.
+local function has_visual_overlap(bufnr, start_row, end_row)
+  local ranges = active_visual_ranges[bufnr]
+  if not ranges then return false end
+  if not vim.api.nvim_buf_is_valid(bufnr) then
+    active_visual_ranges[bufnr] = nil
+    return false
+  end
+
+  for token, marks in pairs(ranges) do
+    local s = vim.api.nvim_buf_get_extmark_by_id(bufnr, ns, marks.start_mark, {})
+    local e = vim.api.nvim_buf_get_extmark_by_id(bufnr, ns, marks.end_mark, {})
+    if #s == 0 or #e == 0 then
+      ranges[token] = nil
+    else
+      local active_start = math.min(s[1], e[1])
+      local active_end = math.max(s[1], e[1])
+      if start_row <= active_end and end_row >= active_start then
+        return true
+      end
+    end
+  end
+  if next(ranges) == nil then active_visual_ranges[bufnr] = nil end
+  return false
+end
+
 --- 1. VISUAL: Replace highlighted range in-place using extmarks.
 local function visual()
   local mode = vim.fn.mode()
@@ -485,13 +513,27 @@ local function visual()
 
   vim.api.nvim_feedkeys(vim.api.nvim_replace_termcodes('<Esc>', true, false, true), 'nx', false)
 
+  if has_visual_overlap(bufnr, start_row, end_row) then
+    notify('opencode: another visual edit is already running in this range', vim.log.levels.WARN)
+    return
+  end
+
   local selected = vim.api.nvim_buf_get_lines(bufnr, start_row, end_row + 1, false)
   local end_col = #(selected[#selected] or '')
 
-  local start_mark = vim.api.nvim_buf_set_extmark(bufnr, ns, start_row, 0, {})
-  local end_mark = vim.api.nvim_buf_set_extmark(bufnr, ns, end_row, end_col, {})
+  local start_mark = vim.api.nvim_buf_set_extmark(bufnr, ns, start_row, 0, { right_gravity = true })
+  local end_mark = vim.api.nvim_buf_set_extmark(bufnr, ns, end_row, end_col, { right_gravity = false })
+
+  local range_token = {}
+  active_visual_ranges[bufnr] = active_visual_ranges[bufnr] or {}
+  active_visual_ranges[bufnr][range_token] = { start_mark = start_mark, end_mark = end_mark }
 
   local function clear_marks()
+    local ranges = active_visual_ranges[bufnr]
+    if ranges then
+      ranges[range_token] = nil
+      if next(ranges) == nil then active_visual_ranges[bufnr] = nil end
+    end
     pcall(vim.api.nvim_buf_del_extmark, bufnr, ns, start_mark)
     pcall(vim.api.nvim_buf_del_extmark, bufnr, ns, end_mark)
   end
@@ -511,7 +553,7 @@ local function visual()
     local status = create_visual_status(bufnr, start_mark, end_mark, 'Implementing')
     status:start()
 
-    local ok, run_err = pcall(run_opencode, config.build_agent, full_prompt, files, {
+    local ok, run_err = pcall(run_opencode, config.visual_agent, full_prompt, files, {
       on_output = function(data) status:feed(data) end,
       on_done = function(stdout)
         if not vim.api.nvim_buf_is_valid(bufnr) then
@@ -520,15 +562,33 @@ local function visual()
         end
         local s = vim.api.nvim_buf_get_extmark_by_id(bufnr, ns, start_mark, {})
         local e = vim.api.nvim_buf_get_extmark_by_id(bufnr, ns, end_mark, {})
-        clear_marks()
 
         if #s == 0 or #e == 0 then
+          clear_marks()
           notify('opencode: target buffer or marks no longer valid', vim.log.levels.ERROR)
           return
         end
 
+        local current = s[1] <= e[1] and vim.api.nvim_buf_get_lines(bufnr, s[1], e[1] + 1, false) or nil
+        if not current or not vim.deep_equal(current, selected) then
+          clear_marks()
+          notify('opencode: selection changed while request was running; edit not applied', vim.log.levels.WARN)
+          return
+        end
+
+        if not vim.bo[bufnr].modifiable then
+          clear_marks()
+          notify('opencode: target buffer is not modifiable', vim.log.levels.ERROR)
+          return
+        end
+
+        clear_marks()
         local replacement = vim.split(strip_fences(stdout):gsub('\n$', ''), '\n', { plain = true })
-        vim.api.nvim_buf_set_lines(bufnr, s[1], e[1] + 1, false, replacement)
+        local set_ok, set_err = pcall(vim.api.nvim_buf_set_lines, bufnr, s[1], e[1] + 1, false, replacement)
+        if not set_ok then
+          notify('opencode: failed to apply edit: ' .. tostring(set_err), vim.log.levels.ERROR)
+          return
+        end
         notify('opencode: visual edit applied', vim.log.levels.INFO)
       end,
       on_finish = function()
