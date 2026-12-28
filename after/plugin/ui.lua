@@ -103,11 +103,12 @@ MiniStatusline.setup({
         { hl = mode_hl, strings = { mode } },
         {
           hl = 'MiniStatuslineDevinfo',
-          strings = { lsp_status(buf_id), diagnostics, treesitter_status(buf_id), opencode_status() },
+          strings = { lsp_status(buf_id), diagnostics, treesitter_status(buf_id) },
         },
         '%<',
         { hl = 'MiniStatuslineFilename', strings = { filename } },
         '%=',
+        { hl = 'MiniStatuslineDevinfo', strings = { opencode_status() } },
         { hl = 'MiniStatuslineFileinfo', strings = { fileinfo } },
         { hl = mode_hl, strings = { location } },
       })

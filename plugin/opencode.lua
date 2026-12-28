@@ -9,7 +9,7 @@ local config = {
   plan_agent = 'plan',
   max_completion_items = 12,
   max_status_lines = 3,
-  status_refresh_ms = 250,
+  status_refresh_ms = 80,
 }
 
 local message_divider_width = 64
