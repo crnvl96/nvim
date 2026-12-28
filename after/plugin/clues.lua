@@ -4,6 +4,8 @@ local function build_clues(lsp_enabled)
   local clues = {
     { mode = 'n', keys = '<Leader>e', desc = '+Explorer' },
     { mode = 'n', keys = '<leader>f', desc = '+Find' },
+    { mode = 'n', keys = '<leader>9', desc = '+AI' },
+    { mode = 'x', keys = '<leader>9', desc = '+AI' },
   }
   if lsp_enabled then table.insert(clues, { mode = 'n', keys = '<leader>l', desc = '+Lsp' }) end
   vim.list_extend(clues, {
