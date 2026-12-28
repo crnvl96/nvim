@@ -8,6 +8,8 @@ local config = {
   model = 'opencode-go/deepseek-v4.1-flash',
   build_agent = 'build',
   plan_agent = 'plan',
+  -- `plan` denies edit tools but still allows shell commands; use a custom
+  -- shell-denied agent here if visual edits need a hard filesystem guarantee.
   visual_agent = 'plan',
   max_completion_items = 12,
   max_status_lines = 3,
@@ -85,19 +87,47 @@ local function get_at_query(bufnr, row, col)
 end
 
 --- Extract `@path/to/file` tokens that exist on disk and pass them as `--file` flags.
+--- Backslash escapes (e.g. `\ `) are supported for paths containing whitespace.
 local function parse_file_refs(prompt)
   local files, seen = {}, {}
-  for token in prompt:gmatch('@([%w%._/%-]+)') do
-    local path = vim.fn.fnamemodify(token, ':p')
-    if vim.fn.filereadable(path) == 1 and not seen[path] then
-      seen[path] = true
-      table.insert(files, path)
+  local i = 1
+  while true do
+    local at = prompt:find('@', i, true)
+    if not at then break end
+    local j = at + 1
+    local chars = {}
+    while j <= #prompt do
+      local ch = prompt:sub(j, j)
+      if ch == '\\' and j < #prompt then
+        j = j + 1
+        chars[#chars + 1] = prompt:sub(j, j)
+        j = j + 1
+      elseif ch:match('[%w%._/%-]') then
+        chars[#chars + 1] = ch
+        j = j + 1
+      else
+        break
+      end
     end
+
+    local token = table.concat(chars)
+    if token ~= '' then
+      local path = vim.fn.fnamemodify(token, ':p')
+      if vim.fn.filereadable(path) == 1 and not seen[path] then
+        seen[path] = true
+        table.insert(files, path)
+      end
+    end
+    i = math.max(j, at + 1)
   end
   return files
 end
 
+--- Normalize CRLF output from the model so fence stripping and line splitting are safe.
+local function normalize_output(text) return (text:gsub('\r\n', '\n'):gsub('\r', '\n')) end
+
 local function strip_fences(text)
+  text = normalize_output(text)
   local stripped = text:match('^%s*```[%w_%-]*\n(.-)\n```%s*$')
   return stripped or text
 end
@@ -156,18 +186,23 @@ end
 --- Attach or replace virt_lines on an existing extmark (same id updates in place).
 local function set_virtual_lines(bufnr, mark_id, lines, above)
   if not vim.api.nvim_buf_is_valid(bufnr) then return end
-  local pos = vim.api.nvim_buf_get_extmark_by_id(bufnr, ns, mark_id, {})
-  if #pos == 0 then return end
+  local mark = vim.api.nvim_buf_get_extmark_by_id(bufnr, ns, mark_id, { details = true })
+  if #mark == 0 then return end
 
   local virt_lines = {}
   for _, line in ipairs(lines) do
     virt_lines[#virt_lines + 1] = { { line, 'Comment' } }
   end
 
-  vim.api.nvim_buf_set_extmark(bufnr, ns, pos[1], pos[2], {
+  local right_gravity = mark[3] and mark[3].right_gravity
+  if right_gravity == nil then right_gravity = true end
+
+  vim.api.nvim_buf_set_extmark(bufnr, ns, mark[1], mark[2], {
     id = mark_id,
     virt_lines = virt_lines,
     virt_lines_above = above or false,
+    -- Updating an extmark resets omitted fields to defaults; preserve range gravity.
+    right_gravity = right_gravity,
   })
 end
 
@@ -272,20 +307,30 @@ local function open_prompt(title, on_submit, on_cancel)
   local matches = {}
   local selected_idx = 1
   local cmp_buf, cmp_win = nil, nil
+  local cmp_hl_mark = nil
+  local handled = false
 
   local function close_cmp()
     if cmp_win and vim.api.nvim_win_is_valid(cmp_win) then vim.api.nvim_win_close(cmp_win, true) end
     if cmp_buf and vim.api.nvim_buf_is_valid(cmp_buf) then vim.api.nvim_buf_delete(cmp_buf, { force = true }) end
-    cmp_win, cmp_buf, matches, selected_idx = nil, nil, {}, 1
+    cmp_win, cmp_buf, matches, selected_idx, cmp_hl_mark = nil, nil, {}, 1, nil
   end
 
   local function close_all()
     close_cmp()
     if win and vim.api.nvim_win_is_valid(win) then vim.api.nvim_win_close(win, true) end
-    vim.cmd('stopinsert')
+    pcall(vim.cmd, 'stopinsert')
+  end
+
+  local function run_cancel()
+    if not on_cancel then return end
+    local ok, err = pcall(on_cancel)
+    if not ok then notify('opencode cleanup error: ' .. tostring(err), vim.log.levels.ERROR) end
   end
 
   local function render_cmp()
+    if not win or not vim.api.nvim_win_is_valid(win) then return end
+    if not buf or not vim.api.nvim_buf_is_valid(buf) then return end
     local cursor = vim.api.nvim_win_get_cursor(win)
     local ctx = get_at_query(buf, cursor[1] - 1, cursor[2])
     if not ctx then
@@ -313,6 +358,7 @@ local function open_prompt(title, on_submit, on_cancel)
     if not cmp_buf or not vim.api.nvim_buf_is_valid(cmp_buf) then
       cmp_buf = vim.api.nvim_create_buf(false, true)
       vim.bo[cmp_buf].bufhidden = 'wipe'
+      cmp_hl_mark = nil
     end
 
     local lines = {}
@@ -336,41 +382,70 @@ local function open_prompt(title, on_submit, on_cancel)
     else
       cmp_win = vim.api.nvim_open_win(cmp_buf, false, cmp_opts)
     end
-    vim.api.nvim_buf_set_extmark(cmp_buf, ns, selected_idx - 1, 0, { line_hl_group = 'PmenuSel' })
+    if cmp_hl_mark then pcall(vim.api.nvim_buf_del_extmark, cmp_buf, ns, cmp_hl_mark) end
+    cmp_hl_mark = vim.api.nvim_buf_set_extmark(cmp_buf, ns, selected_idx - 1, 0, { line_hl_group = 'PmenuSel' })
   end
 
   local function accept_completion()
     if #matches == 0 then return false end
+    if not win or not vim.api.nvim_win_is_valid(win) then return false end
     local cursor = vim.api.nvim_win_get_cursor(win)
     local r, c = cursor[1] - 1, cursor[2]
     local ctx = get_at_query(buf, r, c)
     if not ctx then return false end
 
-    local chosen = '@' .. matches[selected_idx] .. ' '
+    local path = matches[selected_idx]:gsub('([%s\\])', '\\%1')
+    local chosen = '@' .. path .. ' '
     vim.api.nvim_buf_set_text(buf, r, ctx.start_col, r, ctx.end_col, { chosen })
     vim.api.nvim_win_set_cursor(win, { r + 1, ctx.start_col + #chosen })
     close_cmp()
     return true
   end
 
-  local function submit()
-    local text = vim.trim(table.concat(vim.api.nvim_buf_get_lines(buf, 0, -1, false), '\n'))
-    close_all()
-    if text == '' then
-      if on_cancel then on_cancel() end
-      return
-    end
-    on_submit(text)
+  local function cycle_completion(delta)
+    if #matches == 0 then return false end
+    selected_idx = ((selected_idx - 1 + delta) % #matches) + 1
+    render_cmp()
+    return true
   end
 
   local function cancel()
+    if handled then return end
+    handled = true
     close_all()
-    if on_cancel then on_cancel() end
+    run_cancel()
+  end
+
+  local function submit()
+    if handled then return end
+    local text = vim.trim(table.concat(vim.api.nvim_buf_get_lines(buf, 0, -1, false), '\n'))
+    if text == '' then
+      cancel()
+      return
+    end
+    handled = true
+    close_all()
+    local ok, err = pcall(on_submit, text)
+    if not ok then
+      notify('opencode error: ' .. tostring(err), vim.log.levels.ERROR)
+      run_cancel()
+    end
   end
 
   vim.api.nvim_create_autocmd({ 'TextChangedI', 'TextChanged', 'CursorMovedI' }, {
     buffer = buf,
     callback = render_cmp,
+  })
+  vim.api.nvim_create_autocmd('BufWipeout', {
+    buffer = buf,
+    once = true,
+    callback = function()
+      if handled then return end
+      handled = true
+      close_cmp()
+      pcall(vim.cmd, 'stopinsert')
+      run_cancel()
+    end,
   })
 
   local map_opts = { buffer = buf, silent = true }
@@ -380,6 +455,12 @@ local function open_prompt(title, on_submit, on_cancel)
   vim.keymap.set('n', '<CR>', submit, map_opts)
   vim.keymap.set('n', 'q', cancel, map_opts)
   vim.keymap.set('n', '<C-c><C-c>', cancel, map_opts)
+  vim.keymap.set('i', '<Tab>', function()
+    if accept_completion() then return end
+    vim.api.nvim_feedkeys(vim.api.nvim_replace_termcodes('<Tab>', true, false, true), 'n', false)
+  end, map_opts)
+  vim.keymap.set('i', '<C-n>', function() cycle_completion(1) end, map_opts)
+  vim.keymap.set('i', '<C-p>', function() cycle_completion(-1) end, map_opts)
 
   vim.cmd('startinsert')
 end
@@ -396,58 +477,84 @@ local function run_opencode(agent, prompt, attached_files, handlers)
   end
   table.insert(cmd, prompt)
 
-  notify('opencode (' .. agent .. '): running...', vim.log.levels.INFO)
-
   local stdout_chunks = {}
   local finished = false
   local cancelled = false
+
+  local function report_error(err)
+    notify('opencode error: ' .. err, vim.log.levels.ERROR)
+    if handlers.on_error then
+      local ok, callback_err = pcall(handlers.on_error, err)
+      if not ok then notify('opencode callback error: ' .. tostring(callback_err), vim.log.levels.ERROR) end
+    end
+  end
+
+  local function cleanup()
+    if handlers.on_finish then
+      local ok, err = pcall(handlers.on_finish)
+      if not ok then notify('opencode cleanup error: ' .. tostring(err), vim.log.levels.ERROR) end
+    end
+  end
 
   local function finish()
     if finished then return end
     finished = true
     adjust_active(-1)
-    if handlers.on_finish then
-      local finish_ok, finish_err = pcall(handlers.on_finish)
-      if not finish_ok then notify('opencode cleanup error: ' .. tostring(finish_err), vim.log.levels.ERROR) end
-    end
+    cleanup()
   end
+
+  if vim.fn.executable('opencode') ~= 1 then
+    finished = true
+    report_error("'opencode' executable not found in PATH")
+    cleanup()
+    return
+  end
+
+  notify('opencode (' .. agent .. '): running...', vim.log.levels.INFO)
 
   adjust_active(1)
   local proc
-  proc = vim.system(
-    cmd,
-    {
-      text = true,
-      stdout = vim.schedule_wrap(function(err, data)
-        if err or not data or data == '' then return end
-        stdout_chunks[#stdout_chunks + 1] = data
-        if handlers.on_output then handlers.on_output(data) end
-      end),
-    },
-    vim.schedule_wrap(function(res)
-      active_procs[proc] = nil
+  local spawn_ok, spawn_err = pcall(function()
+    proc = vim.system(
+      cmd,
+      {
+        text = true,
+        stdout = vim.schedule_wrap(function(err, data)
+          if err or not data or data == '' then return end
+          stdout_chunks[#stdout_chunks + 1] = data
+          if handlers.on_output then handlers.on_output(data) end
+        end),
+      },
+      vim.schedule_wrap(function(res)
+        active_procs[proc] = nil
 
-      if cancelled then
-        finish()
-        return
-      end
-
-      local ok, callback_err = pcall(function()
-        if res.code ~= 0 or (res.signal and res.signal ~= 0) then
-          local err = res.stderr and res.stderr ~= '' and res.stderr
-            or (res.signal and res.signal ~= 0 and ('signal ' .. res.signal) or ('exit code ' .. tostring(res.code)))
-          notify('opencode error: ' .. err, vim.log.levels.ERROR)
-          if handlers.on_error then handlers.on_error(err) end
+        if cancelled then
+          finish()
           return
         end
-        if handlers.on_done then handlers.on_done(table.concat(stdout_chunks)) end
+
+        local ok, callback_err = pcall(function()
+          if res.code ~= 0 or (res.signal and res.signal ~= 0) then
+            local err = res.stderr and res.stderr ~= '' and res.stderr
+              or (res.signal and res.signal ~= 0 and ('signal ' .. res.signal) or ('exit code ' .. tostring(res.code)))
+            report_error(err)
+            return
+          end
+          if handlers.on_done then handlers.on_done(table.concat(stdout_chunks)) end
+        end)
+
+        finish()
+
+        if not ok then notify('opencode callback error: ' .. tostring(callback_err), vim.log.levels.ERROR) end
       end)
+    )
+  end)
 
-      finish()
-
-      if not ok then notify('opencode callback error: ' .. tostring(callback_err), vim.log.levels.ERROR) end
-    end)
-  )
+  if not spawn_ok then
+    report_error(tostring(spawn_err))
+    finish()
+    return
+  end
 
   active_procs[proc] = {
     cancel = function()
@@ -488,9 +595,7 @@ local function has_visual_overlap(bufnr, start_row, end_row)
     else
       local active_start = math.min(s[1], e[1])
       local active_end = math.max(s[1], e[1])
-      if start_row <= active_end and end_row >= active_start then
-        return true
-      end
+      if start_row <= active_end and end_row >= active_start then return true end
     end
   end
   if next(ranges) == nil then active_visual_ranges[bufnr] = nil end
@@ -518,6 +623,11 @@ local function visual()
     return
   end
 
+  if not vim.bo[bufnr].modifiable then
+    notify('opencode: target buffer is not modifiable', vim.log.levels.ERROR)
+    return
+  end
+
   local selected = vim.api.nvim_buf_get_lines(bufnr, start_row, end_row + 1, false)
   local end_col = #(selected[#selected] or '')
 
@@ -541,7 +651,10 @@ local function visual()
   open_prompt('Visual Edit', function(input)
     local files = parse_file_refs(input)
     local cur_file = vim.api.nvim_buf_get_name(bufnr)
-    if cur_file ~= '' and vim.fn.filereadable(cur_file) == 1 then table.insert(files, 1, cur_file) end
+    if cur_file ~= '' then
+      local abs = vim.fn.fnamemodify(cur_file, ':p')
+      if vim.fn.filereadable(abs) == 1 and not vim.tbl_contains(files, abs) then table.insert(files, 1, abs) end
+    end
 
     local full_prompt = table.concat({
       'Replace ONLY the selected code below according to the instruction.',
@@ -582,8 +695,15 @@ local function visual()
           return
         end
 
+        local cleaned = strip_fences(stdout):gsub('\n$', '')
+        if vim.trim(cleaned) == '' then
+          clear_marks()
+          notify('opencode: empty response; edit not applied', vim.log.levels.WARN)
+          return
+        end
+
         clear_marks()
-        local replacement = vim.split(strip_fences(stdout):gsub('\n$', ''), '\n', { plain = true })
+        local replacement = vim.split(cleaned, '\n', { plain = true })
         local set_ok, set_err = pcall(vim.api.nvim_buf_set_lines, bufnr, s[1], e[1] + 1, false, replacement)
         if not set_ok then
           notify('opencode: failed to apply edit: ' .. tostring(set_err), vim.log.levels.ERROR)
@@ -612,7 +732,11 @@ local function vibe()
 
   open_prompt('Vibe', function(input)
     local files = parse_file_refs(input)
-    local ctx = cur_file ~= '' and string.format('Current buffer: %s (cursor at line %d)\n\n', cur_file, line) or ''
+    local ctx = string.format(
+      'Current buffer: %s (cursor at line %d)\n\n',
+      cur_file ~= '' and cur_file or '(unnamed buffer)',
+      line
+    )
 
     run_opencode(config.build_agent, ctx .. input, files, function(stdout)
       vim.cmd('checktime')
