@@ -80,7 +80,7 @@ end
 
 local function opencode_status()
   if not vim.g.opencode_working then return '' end
-  return vim.g.opencode_status or 'opencode'
+  return vim.g.opencode_status or 'Coding...'
 end
 
 MiniStatusline.setup({
@@ -108,7 +108,7 @@ MiniStatusline.setup({
         '%<',
         { hl = 'MiniStatuslineFilename', strings = { filename } },
         '%=',
-        { hl = 'MiniStatuslineDevinfo', strings = { opencode_status() } },
+        { hl = 'OpencodeStatusline', strings = { opencode_status() } },
         { hl = 'MiniStatuslineFileinfo', strings = { fileinfo } },
         { hl = mode_hl, strings = { location } },
       })

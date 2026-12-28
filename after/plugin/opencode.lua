@@ -141,10 +141,14 @@ local status_timer = vim.uv.new_timer()
 vim.g.opencode_working = false
 vim.g.opencode_status = ''
 
+local function set_statusline_highlight()
+  vim.api.nvim_set_hl(0, 'OpencodeStatusline', { fg = '#1a1a1a', bg = '#7dcfff', bold = true })
+end
+
 local function render_statusline()
   local working = status_state.active > 0
   vim.g.opencode_working = working
-  vim.g.opencode_status = working and (spinner_frames[status_state.frame] .. ' opencode') or ''
+  vim.g.opencode_status = working and (spinner_frames[status_state.frame] .. ' Coding...') or ''
   util.redraw_statusline()
 end
 
@@ -154,6 +158,7 @@ local function adjust_active(delta)
   local working = status_state.active > 0
 
   if working and not was_working then
+    set_statusline_highlight()
     status_state.frame = 1
     status_timer:start(config.status_refresh_ms, config.status_refresh_ms, function()
       vim.schedule(function()
@@ -191,7 +196,11 @@ local function set_virtual_lines(bufnr, mark_id, lines, above)
 
   local virt_lines = {}
   for _, line in ipairs(lines) do
-    virt_lines[#virt_lines + 1] = { { line, 'Comment' } }
+    if type(line) == 'table' then
+      virt_lines[#virt_lines + 1] = { { line[1], line[2] or 'Comment' } }
+    else
+      virt_lines[#virt_lines + 1] = { { line, 'Comment' } }
+    end
   end
 
   local right_gravity = mark[3] and mark[3].right_gravity
@@ -208,6 +217,7 @@ end
 
 --- Spinner + rolling stdout preview rendered above/below a visual selection.
 local function create_visual_status(bufnr, top_mark, bottom_mark, title)
+  vim.api.nvim_set_hl(0, 'OpencodeImplementing', { fg = '#1a1a1a', bg = '#ff9e64', bold = true })
   local complete_lines = {}
   local partial = ''
   local frame = 1
@@ -227,14 +237,16 @@ local function create_visual_status(bufnr, top_mark, bottom_mark, title)
     local start = math.max(1, #complete_lines - max_complete + 1)
 
     local spinner = spinner_frames[frame]
-    local top_lines = { spinner .. ' ' .. title }
+    local title_line = spinner .. ' ' .. title
+    local highlighted_title = ' ' .. title_line
+    local top_lines = { { highlighted_title, 'OpencodeImplementing' } }
     for i = start, #complete_lines do
       top_lines[#top_lines + 1] = '  ' .. complete_lines[i]
     end
     if has_partial and max_output > 0 then top_lines[#top_lines + 1] = '  ' .. partial_display end
 
     set_virtual_lines(bufnr, top_mark, top_lines, true)
-    set_virtual_lines(bufnr, bottom_mark, { spinner .. ' ' .. title }, false)
+    set_virtual_lines(bufnr, bottom_mark, { { highlighted_title, 'OpencodeImplementing' } }, false)
   end
 
   local function tick()
@@ -280,7 +292,8 @@ end
 --- Floating multi-line prompt with @file fuzzy popup.
 --- Normal mode: <CR> submits, `q` or <C-c><C-c> cancels.
 local function open_prompt(title, on_submit, on_cancel)
-  local width = math.min(120, math.max(44, vim.o.columns - 2))
+  local text_width = 88
+  local width = text_width + 1
   local height = math.max(4, math.floor(vim.o.lines * 0.55))
   local row = math.max(1, math.floor((vim.o.lines - height) * 0.35))
   local col = math.floor((vim.o.columns - width) / 2)
@@ -288,6 +301,8 @@ local function open_prompt(title, on_submit, on_cancel)
   local buf = vim.api.nvim_create_buf(false, true)
   vim.bo[buf].bufhidden = 'wipe'
   vim.bo[buf].filetype = 'markdown'
+  vim.b[buf].autoformat = true
+  vim.bo[buf].textwidth = text_width
   -- This prompt has its own @file completion; suppress mini.completion popups.
   vim.b[buf].minicompletion_disable = true
 
