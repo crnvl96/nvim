@@ -86,6 +86,8 @@ local function open_prompt(title, on_submit, on_cancel)
   local buf = vim.api.nvim_create_buf(false, true)
   vim.bo[buf].bufhidden = 'wipe'
   vim.bo[buf].filetype = 'markdown'
+  -- This prompt has its own @file completion; suppress mini.completion popups.
+  vim.b[buf].minicompletion_disable = true
 
   local win = vim.api.nvim_open_win(buf, true, {
     relative = 'editor',
