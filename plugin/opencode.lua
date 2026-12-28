@@ -199,7 +199,7 @@ local function open_prompt(title, on_submit, on_cancel)
     width = width,
     height = height,
     style = 'minimal',
-    border = 'rounded',
+    border = 'single',
     title = ' ' .. title .. ' (<CR> send, <C-j> nl, @file) ',
     title_pos = 'left',
   })
@@ -263,7 +263,7 @@ local function open_prompt(title, on_submit, on_cancel)
       width = width,
       height = #lines,
       style = 'minimal',
-      border = 'rounded',
+      border = 'single',
       focusable = false,
     }
     if cmp_win and vim.api.nvim_win_is_valid(cmp_win) then
@@ -556,3 +556,9 @@ vim.keymap.set('v', '<leader>9v', visual, { desc = 'AI: Visual edit' })
 vim.keymap.set('n', '<leader>9a', vibe, { desc = 'AI: Vibe prompt' })
 vim.keymap.set('n', '<leader>9s', search, { desc = 'AI: Read-only search' })
 vim.keymap.set('n', '<leader>9x', stop_all, { desc = 'AI: Stop requests' })
+
+-- Window navigation: <leader>w{h,j,k,l} -> left, bottom, up, right window
+vim.keymap.set('n', '<leader>wh', '<C-w>h', { desc = 'Window: left' })
+vim.keymap.set('n', '<leader>wj', '<C-w>j', { desc = 'Window: bottom' })
+vim.keymap.set('n', '<leader>wk', '<C-w>k', { desc = 'Window: up' })
+vim.keymap.set('n', '<leader>wl', '<C-w>l', { desc = 'Window: right' })

@@ -1,5 +1,3 @@
-vim.g.mapleader = ' '
-
 vim.o.mouse = 'a'
 vim.o.mousescroll = 'ver:1,hor:3'
 
