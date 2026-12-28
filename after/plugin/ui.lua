@@ -43,7 +43,7 @@ vim.api.nvim_create_autocmd('ColorScheme', {
 vim.cmd.colorscheme('miniwinter')
 make_transparent()
 
-require('mini.notify').setup()
+-- require('mini.notify').setup()
 
 local MiniStatusline = require('mini.statusline')
 
