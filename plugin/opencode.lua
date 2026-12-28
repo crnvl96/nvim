@@ -1,3 +1,5 @@
+local util = require('util')
+
 local ns = vim.api.nvim_create_namespace('opencode')
 local active_procs = {}
 
@@ -21,9 +23,11 @@ end
 --- Emit a message wrapped in dividers so outputs are easy to tell apart in :messages.
 local function notify(msg, level)
   local body = table.concat({
+    '',
     message_divider('opencode'),
     tostring(msg),
     message_divider(nil),
+    '',
   }, '\n')
   vim.notify(body, level or vim.log.levels.INFO)
 end
@@ -97,6 +101,45 @@ local function strip_fences(text)
 end
 
 local spinner_frames = { '⠋', '⠙', '⠹', '⠸', '⠼', '⠴', '⠦', '⠧', '⠇', '⠏' }
+
+-- Shared activity state consumed by the statusline (see after/plugin/ui.lua).
+local status_state = { active = 0, frame = 1 }
+local status_timer = vim.uv.new_timer()
+
+vim.g.opencode_working = false
+vim.g.opencode_status = ''
+
+local function render_statusline()
+  local working = status_state.active > 0
+  vim.g.opencode_working = working
+  vim.g.opencode_status = working and (spinner_frames[status_state.frame] .. ' opencode') or ''
+  util.redraw_statusline()
+end
+
+local function adjust_active(delta)
+  local was_working = status_state.active > 0
+  status_state.active = math.max(0, status_state.active + delta)
+  local working = status_state.active > 0
+
+  if working and not was_working then
+    status_state.frame = 1
+    status_timer:start(config.status_refresh_ms, config.status_refresh_ms, function()
+      vim.schedule(function()
+        if status_state.active == 0 then
+          status_timer:stop()
+          return
+        end
+        status_state.frame = status_state.frame % #spinner_frames + 1
+        render_statusline()
+      end)
+    end)
+  elseif not working then
+    status_timer:stop()
+    status_state.frame = 1
+  end
+
+  render_statusline()
+end
 
 local function sanitize_status_line(line)
   line = line:gsub('\r', '')
@@ -197,10 +240,11 @@ local function create_visual_status(bufnr, top_mark, bottom_mark, title)
   return status
 end
 
---- Floating multi-line prompt with <CR> submit, <C-j> newline, and @file fuzzy popup.
+--- Floating multi-line prompt with @file fuzzy popup.
+--- Normal mode: <CR> submits, `q` or <C-c><C-c> cancels.
 local function open_prompt(title, on_submit, on_cancel)
-  local width = math.min(84, math.max(44, math.floor(vim.o.columns * 0.6)))
-  local height = 4
+  local width = math.min(120, math.max(44, vim.o.columns - 2))
+  local height = math.max(4, math.floor(vim.o.lines * 0.55))
   local row = math.max(1, math.floor((vim.o.lines - height) * 0.35))
   local col = math.floor((vim.o.columns - width) / 2)
 
@@ -218,7 +262,7 @@ local function open_prompt(title, on_submit, on_cancel)
     height = height,
     style = 'minimal',
     border = 'single',
-    title = ' ' .. title .. ' (<CR> send, <C-j> nl, @file) ',
+    title = ' ' .. title .. ' (<Esc><CR> send, q close, @file) ',
     title_pos = 'left',
   })
 
@@ -328,35 +372,12 @@ local function open_prompt(title, on_submit, on_cancel)
   })
 
   local map_opts = { buffer = buf, silent = true }
-  for _, mode in ipairs({ 'i', 'n' }) do
-    vim.keymap.set(mode, '<CR>', function()
-      if mode == 'i' and cmp_win and vim.api.nvim_win_is_valid(cmp_win) then
-        accept_completion()
-      else
-        submit()
-      end
-    end, map_opts)
-    vim.keymap.set(mode, '<Esc>', cancel, map_opts)
-    vim.keymap.set(mode, '<C-c>', cancel, map_opts)
-  end
 
-  vim.keymap.set('i', '<C-j>', '<CR>', map_opts)
-  vim.keymap.set('i', '<Tab>', function()
-    if accept_completion() then return end
-    vim.api.nvim_feedkeys(vim.api.nvim_replace_termcodes('<Tab>', true, false, true), 'n', false)
-  end, map_opts)
-  vim.keymap.set('i', '<C-n>', function()
-    if #matches > 0 then
-      selected_idx = (selected_idx % #matches) + 1
-      render_cmp()
-    end
-  end, map_opts)
-  vim.keymap.set('i', '<C-p>', function()
-    if #matches > 0 then
-      selected_idx = ((selected_idx - 2) % #matches) + 1
-      render_cmp()
-    end
-  end, map_opts)
+  -- Works like a regular buffer: <Esc>/<C-c> return to Normal mode.
+  -- Send with <CR> in Normal mode; close the popup with `q` or <C-c><C-c>.
+  vim.keymap.set('n', '<CR>', submit, map_opts)
+  vim.keymap.set('n', 'q', cancel, map_opts)
+  vim.keymap.set('n', '<C-c><C-c>', cancel, map_opts)
 
   vim.cmd('startinsert')
 end
@@ -382,12 +403,14 @@ local function run_opencode(agent, prompt, attached_files, handlers)
   local function finish()
     if finished then return end
     finished = true
+    adjust_active(-1)
     if handlers.on_finish then
       local finish_ok, finish_err = pcall(handlers.on_finish)
       if not finish_ok then notify('opencode cleanup error: ' .. tostring(finish_err), vim.log.levels.ERROR) end
     end
   end
 
+  adjust_active(1)
   local proc
   proc = vim.system(
     cmd,
@@ -575,9 +598,3 @@ vim.keymap.set('v', '<leader>9v', visual, { desc = 'AI: Visual edit' })
 vim.keymap.set('n', '<leader>9a', vibe, { desc = 'AI: Vibe prompt' })
 vim.keymap.set('n', '<leader>9s', search, { desc = 'AI: Read-only search' })
 vim.keymap.set('n', '<leader>9x', stop_all, { desc = 'AI: Stop requests' })
-
--- Window navigation: <leader>w{h,j,k,l} -> left, bottom, up, right window
-vim.keymap.set('n', '<leader>wh', '<C-w>h', { desc = 'Window: left' })
-vim.keymap.set('n', '<leader>wj', '<C-w>j', { desc = 'Window: bottom' })
-vim.keymap.set('n', '<leader>wk', '<C-w>k', { desc = 'Window: up' })
-vim.keymap.set('n', '<leader>wl', '<C-w>l', { desc = 'Window: right' })

@@ -45,6 +45,8 @@ make_transparent()
 
 require('mini.notify').setup()
 
+vim.keymap.set('n', '<Leader>uh', '<Cmd>lua MiniNotify.show_history()<CR>', { desc = 'Show notification history' })
+
 local MiniStatusline = require('mini.statusline')
 
 local function lsp_status(buf_id)
@@ -76,6 +78,11 @@ local function treesitter_status(buf_id)
   return 'TS: on'
 end
 
+local function opencode_status()
+  if not vim.g.opencode_working then return '' end
+  return vim.g.opencode_status or 'opencode'
+end
+
 MiniStatusline.setup({
   use_icons = false,
   content = {
@@ -94,7 +101,10 @@ MiniStatusline.setup({
 
       return MiniStatusline.combine_groups({
         { hl = mode_hl, strings = { mode } },
-        { hl = 'MiniStatuslineDevinfo', strings = { lsp_status(buf_id), diagnostics, treesitter_status(buf_id) } },
+        {
+          hl = 'MiniStatuslineDevinfo',
+          strings = { lsp_status(buf_id), diagnostics, treesitter_status(buf_id), opencode_status() },
+        },
         '%<',
         { hl = 'MiniStatuslineFilename', strings = { filename } },
         '%=',
