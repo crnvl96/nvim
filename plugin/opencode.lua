@@ -10,6 +10,24 @@ local config = {
   status_refresh_ms = 250,
 }
 
+local message_divider_width = 64
+
+local function message_divider(label)
+  local prefix = label and ('── ' .. label .. ' ') or ''
+  local fill = math.max(0, message_divider_width - vim.fn.strdisplaywidth(prefix))
+  return prefix .. string.rep('─', fill)
+end
+
+--- Emit a message wrapped in dividers so outputs are easy to tell apart in :messages.
+local function notify(msg, level)
+  local body = table.concat({
+    message_divider('opencode'),
+    tostring(msg),
+    message_divider(nil),
+  }, '\n')
+  vim.notify(body, level or vim.log.levels.INFO)
+end
+
 --- Collect project files once per prompt session (rg -> fd -> glob fallback).
 local function collect_project_files()
   local root = vim.fn.getcwd()
@@ -218,6 +236,7 @@ local function open_prompt(title, on_submit, on_cancel)
   local function close_all()
     close_cmp()
     if win and vim.api.nvim_win_is_valid(win) then vim.api.nvim_win_close(win, true) end
+    vim.cmd('stopinsert')
   end
 
   local function render_cmp()
@@ -354,7 +373,7 @@ local function run_opencode(agent, prompt, attached_files, handlers)
   end
   table.insert(cmd, prompt)
 
-  vim.notify('opencode (' .. agent .. '): running...', vim.log.levels.INFO)
+  notify('opencode (' .. agent .. '): running...', vim.log.levels.INFO)
 
   local stdout_chunks = {}
   local finished = false
@@ -365,7 +384,7 @@ local function run_opencode(agent, prompt, attached_files, handlers)
     finished = true
     if handlers.on_finish then
       local finish_ok, finish_err = pcall(handlers.on_finish)
-      if not finish_ok then vim.notify('opencode cleanup error: ' .. tostring(finish_err), vim.log.levels.ERROR) end
+      if not finish_ok then notify('opencode cleanup error: ' .. tostring(finish_err), vim.log.levels.ERROR) end
     end
   end
 
@@ -392,7 +411,7 @@ local function run_opencode(agent, prompt, attached_files, handlers)
         if res.code ~= 0 or (res.signal and res.signal ~= 0) then
           local err = res.stderr and res.stderr ~= '' and res.stderr
             or (res.signal and res.signal ~= 0 and ('signal ' .. res.signal) or ('exit code ' .. tostring(res.code)))
-          vim.notify('opencode error: ' .. err, vim.log.levels.ERROR)
+          notify('opencode error: ' .. err, vim.log.levels.ERROR)
           if handlers.on_error then handlers.on_error(err) end
           return
         end
@@ -401,7 +420,7 @@ local function run_opencode(agent, prompt, attached_files, handlers)
 
       finish()
 
-      if not ok then vim.notify('opencode callback error: ' .. tostring(callback_err), vim.log.levels.ERROR) end
+      if not ok then notify('opencode callback error: ' .. tostring(callback_err), vim.log.levels.ERROR) end
     end)
   )
 
@@ -424,14 +443,14 @@ local function stop_all()
     if req and req.cancel then req.cancel() end
     pcall(function() proc:kill(9) end)
   end
-  vim.notify('opencode: stopped all active requests', vim.log.levels.WARN)
+  notify('opencode: stopped all active requests', vim.log.levels.WARN)
 end
 
 --- 1. VISUAL: Replace highlighted range in-place using extmarks.
 local function visual()
   local mode = vim.fn.mode()
   if mode ~= 'v' and mode ~= 'V' and mode ~= '\22' then
-    vim.notify('opencode visual edit requires Visual mode', vim.log.levels.WARN)
+    notify('opencode visual edit requires Visual mode', vim.log.levels.WARN)
     return
   end
 
@@ -473,7 +492,7 @@ local function visual()
       on_output = function(data) status:feed(data) end,
       on_done = function(stdout)
         if not vim.api.nvim_buf_is_valid(bufnr) then
-          vim.notify('opencode: target buffer no longer valid', vim.log.levels.ERROR)
+          notify('opencode: target buffer no longer valid', vim.log.levels.ERROR)
           return
         end
         local s = vim.api.nvim_buf_get_extmark_by_id(bufnr, ns, start_mark, {})
@@ -481,13 +500,13 @@ local function visual()
         clear_marks()
 
         if #s == 0 or #e == 0 then
-          vim.notify('opencode: target buffer or marks no longer valid', vim.log.levels.ERROR)
+          notify('opencode: target buffer or marks no longer valid', vim.log.levels.ERROR)
           return
         end
 
         local replacement = vim.split(strip_fences(stdout):gsub('\n$', ''), '\n', { plain = true })
         vim.api.nvim_buf_set_lines(bufnr, s[1], e[1] + 1, false, replacement)
-        vim.notify('opencode: visual edit applied', vim.log.levels.INFO)
+        notify('opencode: visual edit applied', vim.log.levels.INFO)
       end,
       on_finish = function()
         status:stop()
@@ -497,7 +516,7 @@ local function visual()
     if not ok then
       status:stop()
       clear_marks()
-      vim.notify('opencode error: ' .. tostring(run_err), vim.log.levels.ERROR)
+      notify('opencode error: ' .. tostring(run_err), vim.log.levels.ERROR)
     end
   end, clear_marks)
 end
@@ -515,7 +534,7 @@ local function vibe()
     run_opencode(config.build_agent, ctx .. input, files, function(stdout)
       vim.cmd('checktime')
       local out = vim.trim(stdout)
-      if out ~= '' then vim.notify(out, vim.log.levels.INFO) end
+      if out ~= '' then notify(out, vim.log.levels.INFO) end
     end)
   end)
 end
