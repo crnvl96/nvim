@@ -15,7 +15,11 @@ local function xml(tag, body) return string.format('<%s>\n%s\n</%s>', tag, body,
 ---@return string
 local function join_blocks(blocks)
   local out = {}
-  for _, block in ipairs(blocks) do
+  -- Numeric loop instead of ipairs: the optional work context sits at index 1
+  -- and is nil when no checkpoint goal is set, which would stop ipairs early
+  -- and drop every remaining block (leaving an empty prompt).
+  for i = 1, #blocks do
+    local block = blocks[i]
     if block and block ~= '' then out[#out + 1] = block end
   end
   return table.concat(out, '\n\n')
