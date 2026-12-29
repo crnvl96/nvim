@@ -1,4 +1,5 @@
 local util = require('util')
+local opencode = require('opencode')
 
 local ns = vim.api.nvim_create_namespace('opencode')
 local active_procs = {}
@@ -6,11 +7,11 @@ local active_visual_ranges = {}
 
 local config = {
   model = 'opencode-go/deepseek-v4.1-flash',
-  build_agent = 'build',
-  plan_agent = 'plan',
   -- `plan` denies edit tools but still allows shell commands; use a custom
-  -- shell-denied agent here if visual edits need a hard filesystem guarantee.
+  -- shell-denied agent here if requests need a hard filesystem guarantee.
+  plan_agent = 'plan',
   visual_agent = 'plan',
+  prompt_split = 'horizontal', -- 'vertical' | 'horizontal'
   max_completion_items = 12,
   max_status_lines = 3,
   status_refresh_ms = 80,
@@ -289,34 +290,63 @@ local function create_visual_status(bufnr, top_mark, bottom_mark, title)
   return status
 end
 
---- Floating multi-line prompt with @file fuzzy popup.
---- Normal mode: <CR> submits, `q` or <C-c><C-c> cancels.
-local function open_prompt(title, on_submit, on_cancel)
+--- Multi-line prompt split with @file fuzzy popup.
+--- The prompt lives in a split so code can be navigated while writing.
+--- Normal mode: <CR> or :w submits, `q` or <C-c><C-c> cancels.
+local function open_prompt(title, on_submit, on_cancel, opts)
+  opts = opts or {}
+  local split_dir = opts.split or config.prompt_split
+  if split_dir ~= 'vertical' and split_dir ~= 'horizontal' then split_dir = 'vertical' end
+
   local text_width = 88
-  local width = text_width + 1
-  local height = math.max(4, math.floor(vim.o.lines * 0.55))
-  local row = math.max(1, math.floor((vim.o.lines - height) * 0.35))
-  local col = math.floor((vim.o.columns - width) / 2)
+  local origin_win = vim.api.nvim_get_current_win()
 
   local buf = vim.api.nvim_create_buf(false, true)
   vim.bo[buf].bufhidden = 'wipe'
+  vim.bo[buf].buftype = 'acwrite'
   vim.bo[buf].filetype = 'markdown'
+  vim.bo[buf].swapfile = false
   vim.b[buf].autoformat = true
   vim.bo[buf].textwidth = text_width
   -- This prompt has its own @file completion; suppress mini.completion popups.
   vim.b[buf].minicompletion_disable = true
+  vim.api.nvim_buf_set_name(buf, string.format('opencode-prompt-%d', buf))
 
-  local win = vim.api.nvim_open_win(buf, true, {
-    relative = 'editor',
-    row = row,
-    col = col,
-    width = width,
-    height = height,
-    style = 'minimal',
-    border = 'single',
-    title = ' ' .. title .. ' (<Esc><CR> send, q close, @file) ',
-    title_pos = 'left',
-  })
+  if split_dir == 'horizontal' then
+    vim.cmd('botright split')
+  else
+    vim.cmd('botright vsplit')
+  end
+  local win = vim.api.nvim_get_current_win()
+  vim.api.nvim_win_set_buf(win, buf)
+
+  if split_dir == 'horizontal' then
+    vim.api.nvim_win_set_height(win, math.max(5, math.min(18, math.floor(vim.o.lines * 0.20))))
+  else
+    vim.api.nvim_win_set_width(win, math.max(30, math.min(text_width + 1, math.floor(vim.o.columns * 0.45))))
+  end
+
+  local wo = vim.wo[win]
+  wo.number = false
+  wo.relativenumber = false
+  wo.signcolumn = 'no'
+  wo.statuscolumn = ''
+  wo.foldcolumn = '0'
+  wo.wrap = true
+  wo.linebreak = true
+  wo.spell = false
+  wo.list = false
+  wo.colorcolumn = ''
+  wo.cursorline = true
+  wo.winfixwidth = split_dir == 'vertical'
+  wo.winfixheight = split_dir == 'horizontal'
+  wo.winbar = ' ' .. title .. '  <Esc> normal · <CR>/:w send · q close · @file '
+
+  if opts.initial and opts.initial ~= '' then
+    local lines = vim.split(opts.initial, '\n', { plain = true })
+    vim.api.nvim_buf_set_lines(buf, 0, -1, false, lines)
+    vim.api.nvim_win_set_cursor(win, { #lines, #lines[#lines] })
+  end
 
   local candidates = collect_project_files()
   local matches = {}
@@ -331,16 +361,39 @@ local function open_prompt(title, on_submit, on_cancel)
     cmp_win, cmp_buf, matches, selected_idx, cmp_hl_mark = nil, nil, {}, 1, nil
   end
 
+  local function focus_origin()
+    if origin_win and vim.api.nvim_win_is_valid(origin_win) then pcall(vim.api.nvim_set_current_win, origin_win) end
+  end
+
   local function close_all()
     close_cmp()
     if win and vim.api.nvim_win_is_valid(win) then vim.api.nvim_win_close(win, true) end
     pcall(vim.cmd, 'stopinsert')
+    focus_origin()
   end
 
   local function run_cancel()
     if not on_cancel then return end
     local ok, err = pcall(on_cancel)
     if not ok then notify('opencode cleanup error: ' .. tostring(err), vim.log.levels.ERROR) end
+  end
+
+  local function completion_config(height)
+    local pos = vim.fn.win_screenpos(win)
+    local win_height = vim.api.nvim_win_get_height(win)
+    local win_width = vim.api.nvim_win_get_width(win)
+    local row = pos[1] - 1 + win_height
+    if row + height + 1 > vim.o.lines then row = math.max(0, pos[1] - 1 - height) end
+    return {
+      relative = 'editor',
+      row = row,
+      col = math.max(0, pos[2] - 1),
+      width = math.max(20, math.min(win_width, 100)),
+      height = height,
+      style = 'minimal',
+      border = 'single',
+      focusable = false,
+    }
   end
 
   local function render_cmp()
@@ -382,16 +435,7 @@ local function open_prompt(title, on_submit, on_cancel)
     end
     vim.api.nvim_buf_set_lines(cmp_buf, 0, -1, false, lines)
 
-    local cmp_opts = {
-      relative = 'editor',
-      row = row + height + 2,
-      col = col,
-      width = width,
-      height = #lines,
-      style = 'minimal',
-      border = 'single',
-      focusable = false,
-    }
+    local cmp_opts = completion_config(#lines)
     if cmp_win and vim.api.nvim_win_is_valid(cmp_win) then
       vim.api.nvim_win_set_config(cmp_win, cmp_opts)
     else
@@ -434,7 +478,7 @@ local function open_prompt(title, on_submit, on_cancel)
   local function submit()
     if handled then return end
     local text = vim.trim(table.concat(vim.api.nvim_buf_get_lines(buf, 0, -1, false), '\n'))
-    if text == '' then
+    if text == '' and not opts.allow_empty then
       cancel()
       return
     end
@@ -451,6 +495,13 @@ local function open_prompt(title, on_submit, on_cancel)
     buffer = buf,
     callback = render_cmp,
   })
+  vim.api.nvim_create_autocmd('BufWriteCmd', {
+    buffer = buf,
+    callback = function()
+      vim.bo[buf].modified = false
+      submit()
+    end,
+  })
   vim.api.nvim_create_autocmd('BufWipeout', {
     buffer = buf,
     once = true,
@@ -459,6 +510,7 @@ local function open_prompt(title, on_submit, on_cancel)
       handled = true
       close_cmp()
       pcall(vim.cmd, 'stopinsert')
+      focus_origin()
       run_cancel()
     end,
   })
@@ -466,7 +518,7 @@ local function open_prompt(title, on_submit, on_cancel)
   local map_opts = { buffer = buf, silent = true }
 
   -- Works like a regular buffer: <Esc>/<C-c> return to Normal mode.
-  -- Send with <CR> in Normal mode; close the popup with `q` or <C-c><C-c>.
+  -- Send with <CR> or :w in Normal mode; close the split with `q` or <C-c><C-c>.
   vim.keymap.set('n', '<CR>', submit, map_opts)
   vim.keymap.set('n', 'q', cancel, map_opts)
   vim.keymap.set('n', '<C-c><C-c>', cancel, map_opts)
@@ -617,6 +669,14 @@ local function has_visual_overlap(bufnr, start_row, end_row)
   return false
 end
 
+--- Buffer lines around a range, clamped to buffer bounds.
+local function get_surrounding_context(bufnr, start_row, end_row, margin)
+  local line_count = vim.api.nvim_buf_line_count(bufnr)
+  local from = math.max(0, start_row - margin)
+  local to = math.min(line_count, end_row + 1 + margin)
+  return table.concat(vim.api.nvim_buf_get_lines(bufnr, from, to, false), '\n')
+end
+
 --- 1. VISUAL: Replace highlighted range in-place using extmarks.
 local function visual()
   local mode = vim.fn.mode()
@@ -645,6 +705,8 @@ local function visual()
 
   local selected = vim.api.nvim_buf_get_lines(bufnr, start_row, end_row + 1, false)
   local end_col = #(selected[#selected] or '')
+  local cur_file = vim.api.nvim_buf_get_name(bufnr)
+  local surrounding = get_surrounding_context(bufnr, start_row, end_row, 100)
 
   local start_mark = vim.api.nvim_buf_set_extmark(bufnr, ns, start_row, 0, { right_gravity = true })
   local end_mark = vim.api.nvim_buf_set_extmark(bufnr, ns, end_row, end_col, { right_gravity = false })
@@ -665,18 +727,19 @@ local function visual()
 
   open_prompt('Visual Edit', function(input)
     local files = parse_file_refs(input)
-    local cur_file = vim.api.nvim_buf_get_name(bufnr)
     if cur_file ~= '' then
       local abs = vim.fn.fnamemodify(cur_file, ':p')
       if vim.fn.filereadable(abs) == 1 and not vim.tbl_contains(files, abs) then table.insert(files, 1, abs) end
     end
 
-    local full_prompt = table.concat({
-      'Replace ONLY the selected code below according to the instruction.',
-      'Output ONLY the raw replacement code with matching indentation. No explanations, no markdown fences.',
-      'Instruction: ' .. input,
-      'Selected code:\n' .. table.concat(selected, '\n'),
-    }, '\n\n')
+    local range_label = start_row == end_row and tostring(start_row + 1)
+      or string.format('%d-%d', start_row + 1, end_row + 1)
+    local full_prompt = opencode.visual_prompt(input, {
+      file = cur_file ~= '' and cur_file or '(unnamed buffer)',
+      range = range_label,
+      selection = table.concat(selected, '\n'),
+      surrounding = surrounding,
+    })
 
     local status = create_visual_status(bufnr, start_mark, end_mark, 'Implementing')
     status:start()
@@ -739,22 +802,17 @@ local function visual()
   end, clear_marks)
 end
 
---- 2. VIBE: General-purpose prompt to answer questions or edit files on disk.
+--- 2. VIBE: Read-only question/answer through the `plan` agent.
 local function vibe()
   local bufnr = vim.api.nvim_get_current_buf()
   local cur_file = vim.api.nvim_buf_get_name(bufnr)
   local line = vim.api.nvim_win_get_cursor(0)[1]
 
-  open_prompt('Vibe', function(input)
+  open_prompt('Vibe (read-only)', function(input)
     local files = parse_file_refs(input)
-    local ctx = string.format(
-      'Current buffer: %s (cursor at line %d)\n\n',
-      cur_file ~= '' and cur_file or '(unnamed buffer)',
-      line
-    )
+    local full_prompt = opencode.vibe_prompt(input, cur_file ~= '' and cur_file or '(unnamed buffer)', line)
 
-    run_opencode(config.build_agent, ctx .. input, files, function(stdout)
-      vim.cmd('checktime')
+    run_opencode(config.plan_agent, full_prompt, files, function(stdout)
       local out = vim.trim(stdout)
       if out ~= '' then notify(out, vim.log.levels.INFO) end
     end)
@@ -765,16 +823,13 @@ end
 local function search()
   open_prompt('Search (read-only)', function(input)
     local files = parse_file_refs(input)
-    local full_prompt = table.concat({
-      'Answer the question or locate relevant code across the repository without modifying any files.',
-      'Format EVERY finding on its own line strictly as: relative/path:line:col: explanation',
-      'Question: ' .. input,
-    }, '\n')
+    local full_prompt = opencode.search_prompt(input)
 
     run_opencode(config.plan_agent, full_prompt, files, function(stdout)
       local qf_items = {}
-      for line in stdout:gmatch('[^\r\n]+') do
-        local filename, lnum, col, text = line:match('^([^:%s]+):(%d+):(%d+):%s*(.+)$')
+      for line in strip_fences(stdout):gmatch('[^\r\n]+') do
+        local cleaned = vim.trim(line)
+        local filename, lnum, col, text = cleaned:match('^([^:]+):(%d+):(%d+):%s*(.+)$')
         if filename and lnum then
           table.insert(qf_items, {
             filename = filename,
@@ -785,7 +840,7 @@ local function search()
         end
       end
 
-      if #qf_items == 0 then table.insert(qf_items, { text = vim.trim(stdout) }) end
+      if #qf_items == 0 then table.insert(qf_items, { text = vim.trim(strip_fences(stdout)) }) end
 
       vim.fn.setqflist({}, ' ', { title = 'opencode: ' .. input, items = qf_items })
       vim.cmd('copen')
@@ -793,7 +848,33 @@ local function search()
   end)
 end
 
+local function report_work(saved)
+  if saved then
+    notify('opencode: checkpoint goal set\n' .. saved, vim.log.levels.INFO)
+  else
+    notify('opencode: checkpoint goal cleared', vim.log.levels.INFO)
+  end
+end
+
+--- Set the checkpoint goal directly, or prompt for it when goal is nil.
+local function set_work(goal)
+  if goal ~= nil then
+    report_work(opencode.set_work(goal))
+    return
+  end
+  open_prompt('Checkpoint goal', function(input) report_work(opencode.set_work(input)) end, nil, {
+    initial = opencode.get_work() or '',
+    allow_empty = true,
+  })
+end
+
+vim.api.nvim_create_user_command('OpencodeWork', function(args)
+  local goal = vim.trim(args.args or '')
+  set_work(goal ~= '' and goal or nil)
+end, { nargs = '*', force = true, desc = 'Set the opencode checkpoint goal' })
+
 vim.keymap.set('v', '<leader>9v', visual, { desc = 'AI: Visual edit' })
-vim.keymap.set('n', '<leader>9a', vibe, { desc = 'AI: Vibe prompt' })
+vim.keymap.set('n', '<leader>9a', vibe, { desc = 'AI: Vibe prompt (read-only)' })
 vim.keymap.set('n', '<leader>9s', search, { desc = 'AI: Read-only search' })
+vim.keymap.set('n', '<leader>9w', function() vim.cmd('OpencodeWork') end, { desc = 'AI: Set checkpoint goal' })
 vim.keymap.set('n', '<leader>9x', stop_all, { desc = 'AI: Stop requests' })
