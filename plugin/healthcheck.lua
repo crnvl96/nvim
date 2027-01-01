@@ -4,7 +4,7 @@
 -- required by nvim-treesitter to build parsers. Missing any is a hard stop at
 -- startup.
 
-local healthcheck = require('healthcheck')
+local util = require('util')
 
 local M = {}
 
@@ -69,7 +69,7 @@ local function check_clipboard_provider()
   local sysname = vim.loop.os_uname().sysname
 
   if sysname == 'Darwin' then
-    healthcheck.check_executable('pbcopy', 'Install pbcopy (macOS CLI tools). Required for clipboard support.')
+    util.check_executable('pbcopy', 'Install pbcopy (macOS CLI tools). Required for clipboard support.')
     return
   end
 
@@ -78,13 +78,10 @@ local function check_clipboard_provider()
     local x11 = vim.env.DISPLAY ~= nil and vim.env.DISPLAY ~= ''
 
     if wayland then
-      healthcheck.check_executable('wl-copy', 'Install wl-clipboard. Required for clipboard support on Wayland.')
+      util.check_executable('wl-copy', 'Install wl-clipboard. Required for clipboard support on Wayland.')
     elseif x11 then
       if vim.fn.executable('xclip') == 0 and vim.fn.executable('xsel') == 0 then
-        healthcheck.notify(
-          'No X11 clipboard provider found.',
-          'Install xclip or xsel. Required for clipboard support on X11.'
-        )
+        util.notify('No X11 clipboard provider found.', 'Install xclip or xsel. Required for clipboard support on X11.')
       end
     end
     -- headless Linux: no clipboard provider needed

@@ -39,15 +39,13 @@ local formatter_checks = {
 
 local formatter_checked = {}
 
-local healthcheck = require('healthcheck')
-
 local function check_formatters(bufnr)
   local ft = vim.bo[bufnr].filetype
-  return healthcheck.check_once(
+  return util.check_once(
     formatter_checked,
     formatter_checks,
     function(_, spec) return vim.tbl_contains(spec.filetypes, ft) end,
-    function(_, spec) return healthcheck.check_executable(spec.executable, spec.message) end
+    function(_, spec) return util.check_executable(spec.executable, spec.message) end
   )
 end
 

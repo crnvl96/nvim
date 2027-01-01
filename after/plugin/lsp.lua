@@ -1,6 +1,5 @@
 vim.g.lsp_enabled = false
 
-local healthcheck = require('healthcheck')
 local util = require('util')
 
 -- Lazily check servers whose installation is only relevant when their
@@ -33,13 +32,13 @@ local function check_lsp_servers(bufnr)
   bufnr = bufnr or 0
   if not vim.api.nvim_buf_is_valid(bufnr) then return end
   local ft = vim.bo[bufnr].filetype
-  healthcheck.check_once(lsp_health_checked, lsp_health_checks, function(name)
+  util.check_once(lsp_health_checked, lsp_health_checks, function(name)
     local config = vim.lsp.config[name]
     if not config then return false end
     local filetypes = config.filetypes
     -- A nil `filetypes` means the config attaches to all filetypes.
     return filetypes == nil or vim.tbl_contains(filetypes, ft)
-  end, function(_, spec) healthcheck.check_executable(spec.executable, spec.message) end)
+  end, function(_, spec) util.check_executable(spec.executable, spec.message) end)
 end
 
 vim.api.nvim_create_autocmd({ 'FileType', 'BufEnter' }, {
