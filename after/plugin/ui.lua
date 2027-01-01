@@ -78,11 +78,6 @@ local function treesitter_status(buf_id)
   return 'TS: on'
 end
 
-local function opencode_status()
-  if not vim.g.opencode_working then return '' end
-  return vim.g.opencode_status or 'Coding...'
-end
-
 MiniStatusline.setup({
   use_icons = false,
   content = {
@@ -108,7 +103,6 @@ MiniStatusline.setup({
         '%<',
         { hl = 'MiniStatuslineFilename', strings = { filename } },
         '%=',
-        { hl = 'OpencodeStatusline', strings = { opencode_status() } },
         { hl = 'MiniStatuslineFileinfo', strings = { fileinfo } },
         { hl = mode_hl, strings = { location } },
       })
