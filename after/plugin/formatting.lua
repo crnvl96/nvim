@@ -8,9 +8,13 @@ vim.api.nvim_create_autocmd('FileType', {
 
 vim.g.autoformat = false
 
-local util = require('util')
+local deps = require('deps')
+local keygroups = require('keygroups')
 
-vim.keymap.set('n', '<Leader>uf', function() util.toggle_global('autoformat', 'Autoformat') end, {
+vim.keymap.set('n', keygroups.key('ui', 'f'), function()
+  vim.g.autoformat = not vim.g.autoformat
+  vim.notify('Autoformat ' .. (vim.g.autoformat and 'enabled' or 'disabled'))
+end, {
   desc = 'Toggle autoformat on save',
 })
 
@@ -22,31 +26,38 @@ vim.o.formatoptions = 'rqnl1j'
 -- by . or ), then at least one space.
 vim.o.formatlistpat = [[^\s*[0-9\-\+\*]\+[\.\)]*\s\+]]
 
--- Health checks: formatters required by specific filetypes. Checked lazily
--- when autoformat actually runs on a matching buffer, at most once per session.
-local formatter_checks = {
-  stylua = {
-    executable = 'stylua',
-    filetypes = { 'lua' },
-    message = 'Install stylua and restart Neovim. ' .. 'Required for Lua formatting.',
-  },
-  oxfmt = {
+local formatter_specs = {
+  { name = 'stylua', executable = 'stylua', filetypes = { 'lua' }, requirement = 'Lua formatting' },
+  {
+    name = 'oxfmt',
     executable = 'oxfmt',
     filetypes = { 'json', 'jsonc', 'markdown' },
-    message = 'Install oxfmt and restart Neovim. ' .. 'Required for JSON/Markdown formatting.',
+    requirement = 'JSON/Markdown formatting',
   },
 }
 
-local formatter_checked = {}
+local formatter_checks = {}
+local formatters_by_ft = {
+  ['_'] = { 'trim_whitespace', 'trim_newlines' },
+  go = { name = 'gopls', lsp_format = 'prefer' },
+}
+for _, formatter in ipairs(formatter_specs) do
+  formatter_checks[formatter.name] = {
+    executable = formatter.executable,
+    filetypes = formatter.filetypes,
+    hint = deps.install_hint(formatter.executable, formatter.requirement),
+  }
+  for _, filetype in ipairs(formatter.filetypes) do
+    formatters_by_ft[filetype] = formatters_by_ft[filetype] or {}
+    table.insert(formatters_by_ft[filetype], formatter.name)
+  end
+end
+
+local checked = {}
 
 local function check_formatters(bufnr)
   local ft = vim.bo[bufnr].filetype
-  return util.check_once(
-    formatter_checked,
-    formatter_checks,
-    function(_, spec) return vim.tbl_contains(spec.filetypes, ft) end,
-    function(_, spec) return util.check_executable(spec.executable, spec.message) end
-  )
+  return deps.check_specs(checked, formatter_checks, function(_, spec) return vim.tbl_contains(spec.filetypes, ft) end)
 end
 
 local conform = require('conform')
@@ -60,15 +71,7 @@ conform.setup({
   notify_on_error = false,
   notify_no_formatters = false,
   formatters = {
-    prettier = { require_cwd = true },
     oxfmt = { require_cwd = true },
   },
-  formatters_by_ft = {
-    ['_'] = { 'trim_whitespace', 'trim_newlines' },
-    go = { name = 'gopls', lsp_format = 'prefer' },
-    json = { 'oxfmt' },
-    jsonc = { 'oxfmt' },
-    markdown = { 'oxfmt' },
-    lua = { 'stylua' },
-  },
+  formatters_by_ft = formatters_by_ft,
 })

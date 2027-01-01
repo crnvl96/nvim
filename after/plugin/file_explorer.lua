@@ -1,4 +1,7 @@
-require('mini.files').setup({
+local keygroups = require('keygroups')
+local MiniFiles = require('mini.files')
+
+MiniFiles.setup({
   content = { prefix = function() end },
   mappings = {
     go_in_plus = '<CR>',
@@ -15,7 +18,9 @@ require('mini.files').setup({
   },
 })
 
-local open_here = '<Cmd>lua MiniFiles.open(vim.api.nvim_buf_get_name(0))<CR>'
+local function open_here() MiniFiles.open(vim.api.nvim_buf_get_name(0)) end
 
-vim.keymap.set('n', '<Leader>ef', '<Cmd>lua MiniFiles.open()<CR>', { desc = 'Toggle file explorer' })
-vim.keymap.set('n', '<Leader>ee', open_here, { desc = 'Toggle file explorer (Here)' })
+vim.keymap.set('n', keygroups.key('explorer', 'f'), function() MiniFiles.open() end, {
+  desc = 'Toggle file explorer',
+})
+vim.keymap.set('n', keygroups.key('explorer', 'e'), open_here, { desc = 'Toggle file explorer (Here)' })

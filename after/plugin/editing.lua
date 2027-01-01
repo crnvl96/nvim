@@ -1,6 +1,5 @@
--- Loaded first (alphabetical file order) and scheduled first, so MiniExtra globals
--- exist before mini.ai/mini.pick in later-loaded files read them.
-require('mini.extra').setup()
+local keygroups = require('keygroups')
+local MiniExtra = require('mini.extra')
 
 vim.o.breakindent = true
 vim.o.foldenable = false
@@ -22,7 +21,7 @@ vim.keymap.set('x', 'p', 'P', { desc = 'Paste in visual mode' })
 vim.keymap.set('n', 'Y', 'yg_', { desc = 'Yank to end of line' })
 vim.keymap.set('x', '>', '>gv', { desc = 'Indent block' })
 vim.keymap.set('x', '<', '<gv', { desc = 'Deindent block' })
-vim.keymap.set('n', '<Leader>uw', '<Cmd>setlocal wrap!<CR>', { desc = 'Toggle linewrap' })
+vim.keymap.set('n', keygroups.key('ui', 'w'), '<Cmd>setlocal wrap!<CR>', { desc = 'Toggle linewrap' })
 
 require('mini.operators').setup()
 require('mini.align').setup()

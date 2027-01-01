@@ -1,49 +1,28 @@
--- Health check: external dependencies required by this config.
--- git, tree-sitter-cli, and a C compiler are mandatory: git is required by
--- `vim.pack` to clone plugins, and the tree-sitter CLI plus a C compiler are
--- required by nvim-treesitter to build parsers. Missing any is a hard stop at
--- startup.
+local deps = require('deps')
 
-local util = require('util')
+local hard_requirements = {
+  {
+    executables = { 'git' },
+    message = 'git\n    Install git. Required by the plugin manager (vim.pack) and other features.',
+  },
+  {
+    executables = { 'tree-sitter' },
+    message = 'tree-sitter-cli\n    Install tree-sitter-cli (provides the `tree-sitter` executable). '
+      .. 'Required by nvim-treesitter to build parsers.',
+  },
+  {
+    executables = { 'gcc', 'clang', 'cc' },
+    message = 'C compiler\n    Install one of: gcc, clang, cc. Required to build tree-sitter parsers from source.',
+  },
+}
 
-local M = {}
-
--- Hard stop: these are mandatory for the config to function. If any are
--- missing, print install instructions and wait for a keypress before exiting.
----@return nil
 local function check_hard_requirements()
-  ---@type string[]
   local missing = {}
-
-  if vim.fn.executable('git') == 0 then
-    table.insert(missing, 'git\n    Install git. Required by the plugin manager (vim.pack) and other features.')
+  for _, requirement in ipairs(hard_requirements) do
+    if not deps.any(requirement.executables) then table.insert(missing, requirement.message) end
   end
-
-  if vim.fn.executable('tree-sitter') == 0 then
-    table.insert(
-      missing,
-      'tree-sitter-cli\n    Install tree-sitter-cli (provides the `tree-sitter` executable). '
-        .. 'Required by nvim-treesitter to build parsers.'
-    )
-  end
-
-  local has_compiler = false
-  for _, compiler in ipairs({ 'gcc', 'clang', 'cc' }) do
-    if vim.fn.executable(compiler) == 1 then
-      has_compiler = true
-      break
-    end
-  end
-  if not has_compiler then
-    table.insert(
-      missing,
-      'C compiler\n    Install one of: gcc, clang, cc. Required to build tree-sitter parsers from source.'
-    )
-  end
-
   if #missing == 0 then return end
 
-  ---@type string[]
   local lines = { 'You must install the following before opening Neovim:' }
   for _, item in ipairs(missing) do
     table.insert(lines, '  - ' .. item)
@@ -62,29 +41,24 @@ local function check_hard_requirements()
   vim.cmd('cquit 1')
 end
 
--- Check clipboard provider based on platform and display server.
--- macOS uses pbcopy/pbpaste internally; Linux needs xclip/xsel (X11) or wl-copy (Wayland).
----@return nil
 local function check_clipboard_provider()
-  local sysname = vim.loop.os_uname().sysname
-
+  local sysname = vim.uv.os_uname().sysname
   if sysname == 'Darwin' then
-    util.check_executable('pbcopy', 'Install pbcopy (macOS CLI tools). Required for clipboard support.')
+    deps.check('pbcopy', deps.install_hint('pbcopy (macOS CLI tools)', 'clipboard support'))
     return
   end
+  if sysname ~= 'Linux' then return end
 
-  if sysname == 'Linux' then
-    local wayland = vim.env.WAYLAND_DISPLAY ~= nil and vim.env.WAYLAND_DISPLAY ~= ''
-    local x11 = vim.env.DISPLAY ~= nil and vim.env.DISPLAY ~= ''
-
-    if wayland then
-      util.check_executable('wl-copy', 'Install wl-clipboard. Required for clipboard support on Wayland.')
-    elseif x11 then
-      if vim.fn.executable('xclip') == 0 and vim.fn.executable('xsel') == 0 then
-        util.notify('No X11 clipboard provider found.', 'Install xclip or xsel. Required for clipboard support on X11.')
-      end
-    end
-    -- headless Linux: no clipboard provider needed
+  local wayland = vim.env.WAYLAND_DISPLAY ~= nil and vim.env.WAYLAND_DISPLAY ~= ''
+  local x11 = vim.env.DISPLAY ~= nil and vim.env.DISPLAY ~= ''
+  if wayland then
+    deps.check('wl-copy', deps.install_hint('wl-clipboard', 'clipboard support on Wayland'))
+  elseif x11 then
+    deps.check_any(
+      { 'xclip', 'xsel' },
+      'No X11 clipboard provider found.',
+      deps.install_hint('xclip or xsel', 'clipboard support on X11')
+    )
   end
 end
 
@@ -97,5 +71,3 @@ vim.api.nvim_create_autocmd('VimEnter', {
   end,
   desc = 'Check external dependencies (hard stop: git, tree-sitter-cli, C compiler; warning: clipboard)',
 })
-
-return M

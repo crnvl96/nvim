@@ -1,14 +1,10 @@
+local keygroups = require('keygroups')
+local lsp = require('lsp')
 local miniclue = require('mini.clue')
 
-local function build_clues(lsp_enabled)
-  local clues = {
-    { mode = 'n', keys = '<Leader>e', desc = '+Explorer' },
-    { mode = 'n', keys = '<leader>f', desc = '+Find' },
-  }
-  if lsp_enabled then table.insert(clues, { mode = 'n', keys = '<leader>l', desc = '+Lsp' }) end
+local function build_clues()
+  local clues = keygroups.clues(function(group) return group ~= 'lsp' or lsp.is_enabled() end)
   vim.list_extend(clues, {
-    { mode = 'n', keys = '<leader>u', desc = '+Ui' },
-    { mode = 'n', keys = '<Leader>w', desc = '+Window' },
     miniclue.gen_clues.square_brackets(),
     miniclue.gen_clues.builtin_completion(),
     miniclue.gen_clues.g(),
@@ -34,7 +30,7 @@ miniclue.setup({
     { mode = 'n', keys = '<C-w>' },
     { mode = { 'n', 'x' }, keys = 'z' },
   },
-  clues = build_clues(vim.g.lsp_enabled),
+  clues = build_clues(),
   window = {
     delay = 500,
     config = {
@@ -43,9 +39,4 @@ miniclue.setup({
   },
 })
 
-vim.api.nvim_create_autocmd('User', {
-  group = vim.api.nvim_create_augroup('MiniClueLSP', { clear = true }),
-  pattern = 'LspToggle',
-  callback = function() miniclue.config.clues = build_clues(vim.g.lsp_enabled) end,
-  desc = 'Update LSP clue with LSP toggle state',
-})
+lsp.on_change(function() miniclue.config.clues = build_clues() end)

@@ -1,21 +1,36 @@
+local keygroups = require('keygroups')
+
 vim.o.splitbelow = true
 vim.o.splitright = true
 vim.o.splitkeep = 'screen'
 
-vim.keymap.set('n', '<Leader>wc', '<C-w>c', { desc = 'Close current window' })
-vim.keymap.set('n', '<Leader>wL', '<C-w>L', { desc = 'Move window to the far right' })
-vim.keymap.set('n', '<Leader>wK', '<C-w>K', { desc = 'Move window to the top' })
-vim.keymap.set('n', '<Leader>wH', '<C-w>H', { desc = 'Move window to the far left' })
-vim.keymap.set('n', '<Leader>wJ', '<C-w>J', { desc = 'Move window to the bottom' })
-vim.keymap.set('n', '<Leader>wo', '<C-w>o', { desc = 'Close other windows' })
-vim.keymap.set('n', '<Leader>ws', '<C-w>s', { desc = 'Split window horizontally' })
-vim.keymap.set('n', '<Leader>wv', '<C-w>v', { desc = 'Split window vertically' })
-vim.keymap.set('n', '<Leader>wx', '<C-w>x', { desc = 'Exchange current window' })
-vim.keymap.set('n', '<leader>wh', '<C-w>h', { desc = 'Window: left' })
-vim.keymap.set('n', '<leader>wj', '<C-w>j', { desc = 'Window: bottom' })
-vim.keymap.set('n', '<leader>wk', '<C-w>k', { desc = 'Window: up' })
-vim.keymap.set('n', '<leader>wl', '<C-w>l', { desc = 'Window: right' })
-vim.keymap.set('n', '<C-h>', '<C-w>h', { desc = 'Window: left' })
-vim.keymap.set('n', '<C-j>', '<C-w>j', { desc = 'Window: bottom' })
-vim.keymap.set('n', '<C-k>', '<C-w>k', { desc = 'Window: up' })
-vim.keymap.set('n', '<C-l>', '<C-w>l', { desc = 'Window: right' })
+local operations = {
+  { key = 'c', desc = 'Close current window' },
+  { key = 'L', desc = 'Move window to the far right' },
+  { key = 'K', desc = 'Move window to the top' },
+  { key = 'H', desc = 'Move window to the far left' },
+  { key = 'J', desc = 'Move window to the bottom' },
+  { key = 'o', desc = 'Close other windows' },
+  { key = 's', desc = 'Split window horizontally' },
+  { key = 'v', desc = 'Split window vertically' },
+  { key = 'x', desc = 'Exchange current window' },
+}
+
+for _, operation in ipairs(operations) do
+  local rhs = '<C-w>' .. operation.key
+  vim.keymap.set('n', keygroups.key('window', operation.key), rhs, { desc = operation.desc })
+end
+
+local moves = {
+  { key = 'h', desc = 'left' },
+  { key = 'j', desc = 'bottom' },
+  { key = 'k', desc = 'up' },
+  { key = 'l', desc = 'right' },
+}
+
+for _, move in ipairs(moves) do
+  local rhs = '<C-w>' .. move.key
+  local desc = 'Window: ' .. move.desc
+  vim.keymap.set('n', keygroups.key('window', move.key), rhs, { desc = desc })
+  vim.keymap.set('n', '<C-' .. move.key .. '>', rhs, { desc = desc })
+end

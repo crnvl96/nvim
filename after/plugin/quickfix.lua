@@ -1,3 +1,5 @@
+local keygroups = require('keygroups')
+
 local close_group = vim.api.nvim_create_augroup('QuickfixList', { clear = true })
 
 local function close_list()
@@ -19,7 +21,7 @@ local function toggle_quickfix()
   vim.cmd('botright copen ' .. height)
 end
 
-vim.keymap.set('n', '<Leader>ux', toggle_quickfix, { desc = 'Toggle quickfix list' })
+vim.keymap.set('n', keygroups.key('ui', 'x'), toggle_quickfix, { desc = 'Toggle quickfix list' })
 
 vim.api.nvim_create_autocmd('filetype', {
   group = close_group,
